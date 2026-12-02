@@ -42,12 +42,13 @@ defconfig = "kebab_defconfig"
 # Route A builds a standalone 16 KiB kernel.
 script = "scripts/build-xnu-16k-kebab.sh"
 machine_config = "KEBAB"
+# The unixnu driver probes this record to decide whether the bootstrap pass ran.
+records = "build/xnu/ios-obj/DEVELOPMENT_ARM64_KEBAB/osfmk/DEVELOPMENT/startup.o.json"
 archives = [
   "build-corecrypto-14.py",
   "build-corecrypto-14.py --namespace",
   "build-arm-driver.py ArmDTPlatform",
   "build-arm-driver.py ArmCpu",
-  "build-libpthread-kernel.py",
   "build-kebab-stubs.py",
 ]
 
@@ -77,6 +78,11 @@ packages = [
 # (DRAM base 0x80000000), and the UFS host controller measured at 0x01D84000.
 [payload.adt]
 tool = "scripts/make-kebab-adt.py"
+# Our unit is the 8 GiB SKU: DRAM is [0x80000000,0xBBB00000) + [0xC0000000,0x180000000)
+# + [0x180000000,0x280000000), so the largest contiguous run is 7 GiB from 0xC0000000.
+# GFander's 8 GiB-2 MiB request cannot fit here; 7 GiB-2 MiB keeps the head aligned
+# at 0xC0004000, the address his 16 KiB link address was aligned for.
+owned_memory_size = "0x1BFE00000"
 cpu_regs = "0,0x100,0x200,0x300,0x400,0x500,0x600,0x700"
 ipad_identity = false            # iPad-class identity (tablet idiom)
 iphone_identity = true          # iPhone X identity: phone idiom, iPhone10,3 / D22AP.
@@ -90,13 +96,15 @@ unique_chip_id = "required"      # supplied at build time, never stored here
 # optional trust cache and Data seed. The loader is part of the firmware volume.
 [payload]
 volume = "KEBABESP"
+# Menu countdown (user: 3 s, the built-in default 10 s only shows when this config is not read)
+timeout = 3
 size_mib = 64
 loader = "firmware"
 title = "kebab first boot: source 4K XNU to console"
 # This unit is the 12 GiB SKU (owner-confirmed). The firmware still prints its
 # own measurement as "[XNU-HW] dram_size=..." so the value can be cross-checked
 # against the physical map on the next boot.
-dram_size = "0x300000000"
+dram_size = "0x1FBB00000"
 panic_screen = false           # needs Font.h from the UEFI tree; enabled later
 # Terminal PSCI reset at the first instruction of this kernel function: tells
 # us whether execution reaches high-VA arm_init at all, with no console.
@@ -122,8 +130,8 @@ kernel_args = [
   "ufsroot=userdata",
   # Writes stay off without ufsrw=1; rootrw=1 mounts the root read-write, since
   # this port has no separate data volume.
-  "ufsrw=1",
-  "rootrw=1",
+  "ufsrw=0",
+  "rootrw=0",
   # Device-mode USB CDC-ACM console: the kernel log is also streamed to the
   # host as /dev/ttyACM0. Off without this argument.
   "kebabusb=1",

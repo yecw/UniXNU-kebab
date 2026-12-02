@@ -22,3 +22,7 @@ __pycache__/
 /.cache/
 /out/
 /build/
+
+# Local 16 KiB recipe inputs (symlinks into the workbench)
+refer/
+scripts/build-firehose.sh
