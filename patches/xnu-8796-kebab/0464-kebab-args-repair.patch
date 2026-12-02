@@ -1,0 +1,24 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1888,6 +1888,21 @@
+ void
+ arm_vm_init(uint64_t memory_size, boot_args * args)
+ {
++	/* 自研（Nov 17 已上机验证过的兜底，2026-12-01 重建）: the GFander loader this
++	 * board can load writes the Darwin23 boot_args layout, and the 8796 kernel reads
++	 * topOfKernelData from its own layout; it arrives as 0 and arm_vm_physmap_slide
++	 * later panics in phystokv(0) at arm_vm_init.c:394. Keep the value inside the
++	 * window the loader did report (physBase + 64 MiB covers kernel, args and ADT). */
++	kebab_early_mark(75, "arm_vm_init entry top");
++	kebab_early_hex(args->topOfKernelData);
++	kebab_early_mark(76, "arm_vm_init entry phys");
++	kebab_early_hex(args->physBase);
++	if (args->topOfKernelData < args->physBase ||
++	    args->topOfKernelData - args->physBase > args->memSize) {
++		args->topOfKernelData = args->physBase + 0x4000000;
++		kebab_early_mark(77, "ARGS repair top");
++		kebab_early_hex(args->topOfKernelData);
++	}
+ 	vm_map_address_t va_l1, va_l1_end;
+ 	tt_entry_t       *cpu_l1_tte;
+ 	vm_map_address_t va_l2, va_l2_end;
