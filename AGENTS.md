@@ -19,7 +19,7 @@ Historical MIGRATION/RESUME notes do not supersede these current records.
 - Device testing uses the confirmed device and `boot_b` only. Never reformat,
   repartition or overwrite userdata as an incidental development step.
 - Work on Git in the Ubuntu checkout, preserve unrelated changes, and stage
-  explicit paths only. Use `GFander <gfander@users.noreply.github.com>` and
+  explicit paths only. Use `yecw <17327448+yecw@users.noreply.github.com>` and
   English conventional commits. Fetch before publishing; never force push.
 - Publish reviewed source, tests, documentation and sealed evidence only.
   Keep IPSWs, original proprietary binaries, flashable firmware, hardware keys,
