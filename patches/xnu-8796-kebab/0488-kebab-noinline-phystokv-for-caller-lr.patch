@@ -1,0 +1,10 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -388,6 +388,7 @@
+ 
+ 
+ vm_map_address_t
++__attribute__((noinline))
+ phystokv(pmap_paddr_t pa)
+ {
+ 

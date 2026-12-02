@@ -1,0 +1,31 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -398,11 +398,11 @@
+ 	}
+ 	if (__improbable((pa < gPhysBase) || ((pa - gPhysBase) >= real_phys_size))) {
+ #if defined(KEBAB)
+-		panic("%s: illegal PA: 0x%llx; avail 0x%llx top 0x%llx lr 0x%llx; phys base 0x%llx, size 0x%llx",
++		panic("%s: illegal PA: 0x%llx; avail 0x%llx top 0x%llx lr 0x%llx page 0x%llx pa2 0x%llx",
+ 		    __func__, (unsigned long long)pa, (unsigned long long)avail_start,
+ 		    (unsigned long long)kebab_probe_top,
+ 		    (unsigned long long)__builtin_return_address(0),
+-		    (unsigned long long)gPhysBase, (unsigned long long)real_phys_size);
++		    (unsigned long long)kebab_probe_phys, (unsigned long long)kebab_probe_mem);
+ #else
+ 		panic("%s: illegal PA: 0x%llx; phys base 0x%llx, size 0x%llx", __func__,
+ 		    (unsigned long long)pa, (unsigned long long)gPhysBase, (unsigned long long)real_phys_size);
+@@ -1894,11 +1894,14 @@
+ 	 * phystokv(0) because this L1 entry is empty here. */
+ 	if ((l1 & (ARM_TTE_VALID | ARM_TTE_TYPE_MASK)) != (ARM_TTE_VALID | ARM_TTE_TYPE_TABLE)) {
+ 		tt_entry_t *page = (tt_entry_t *)alloc_ptpage(TRUE);
++		kebab_probe_phys = (uint64_t)page;
++		kebab_probe_mem = (uint64_t)kvtophys((vm_offset_t)page);
+ 		bzero(page, ARM_PGBYTES);
+ 		cpu_tte[(va & ARM_TT_L1_INDEX_MASK) >> ARM_TT_L1_SHIFT] =
+ 		    (kvtophys((vm_offset_t)page) & ARM_TTE_TABLE_MASK) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID;
+ 		l1 = cpu_tte[(va & ARM_TT_L1_INDEX_MASK) >> ARM_TT_L1_SHIFT];
+ 	}
++	kebab_probe_top = (uint64_t)l1;
+ 	tt_entry_t *l2 = (tt_entry_t *)phystokv(l1 & ARM_TTE_TABLE_MASK);
+ 	tt_entry_t *slot = &l2[(va & ARM_TT_L2_INDEX_MASK) >> ARM_TT_L2_SHIFT];
+ 	assert(*slot == ARM_TTE_EMPTY);

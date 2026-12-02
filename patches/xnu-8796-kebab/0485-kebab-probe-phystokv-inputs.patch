@@ -1,0 +1,45 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -378,6 +378,13 @@
+ #endif
+ SECURITY_READ_ONLY_LATE(static ptov_table_entry)        ptov_table[PTOV_TABLE_SIZE];
+ SECURITY_READ_ONLY_LATE(static boolean_t)               kva_active = FALSE;
++
++#if defined(KEBAB)
++/* Diagnostic inputs for the phystokv() panic below (probe 0485). */
++uint64_t kebab_probe_top;
++uint64_t kebab_probe_phys;
++uint64_t kebab_probe_mem;
++#endif
+ 
+ 
+ vm_map_address_t
+@@ -390,8 +397,16 @@
+ 		}
+ 	}
+ 	if (__improbable((pa < gPhysBase) || ((pa - gPhysBase) >= real_phys_size))) {
++#if defined(KEBAB)
++		panic("%s: illegal PA: 0x%llx; avail 0x%llx top 0x%llx lr 0x%llx; phys base 0x%llx, size 0x%llx",
++		    __func__, (unsigned long long)pa, (unsigned long long)avail_start,
++		    (unsigned long long)kebab_probe_top,
++		    (unsigned long long)__builtin_return_address(0),
++		    (unsigned long long)gPhysBase, (unsigned long long)real_phys_size);
++#else
+ 		panic("%s: illegal PA: 0x%llx; phys base 0x%llx, size 0x%llx", __func__,
+ 		    (unsigned long long)pa, (unsigned long long)gPhysBase, (unsigned long long)real_phys_size);
++#endif
+ 	}
+ 	return pa - gPhysBase + gVirtBase;
+ }
+@@ -1895,6 +1910,11 @@
+ 	 * window the loader did report (physBase + 64 MiB covers kernel, args and ADT). */
+ 	kebab_early_mark(75, "arm_vm_init entry top");
+ 	kebab_early_hex(args->topOfKernelData);
++#if defined(KEBAB)
++	kebab_probe_top  = args->topOfKernelData;
++	kebab_probe_phys = args->physBase;
++	kebab_probe_mem  = args->memSize;
++#endif
+ 	kebab_early_mark(76, "arm_vm_init entry phys");
+ 	kebab_early_hex(args->physBase);
+ 	if (args->topOfKernelData < args->physBase ||
