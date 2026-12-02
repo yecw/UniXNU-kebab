@@ -1,0 +1,17 @@
+config/MASTER.arm64.kebab follows the MacOSX profile, which leaves CONFIG_JETSAM
+off. vm_compressor.c uses memorystatus_swap_all_apps outside an OSX guard and
+kern_memorystatus.c defines it only with CONFIG_JETSAM, so the iOS target needs
+jetsam enabled (it also matches the iPhoneOS VM_BASE this kernel serves).
+
+diff --git a/config/MASTER.arm64.kebab b/config/MASTER.arm64.kebab
+--- a/config/MASTER.arm64.kebab
++++ b/config/MASTER.arm64.kebab
+@@ -108,6 +108,8 @@ options   CONFIG_KERNEL_INTEGRITY		# <kernel_integrity>
+ 
+ options CONFIG_MACF_LAZY_VNODE_LABELS   # Turn on labels, don't preallocate
+ 
++options CONFIG_JETSAM
++
+ options CONFIG_HYPERVISOR_PUBLIC   # unrestricted entitlement for hypervisor
+ 
+ options   CONFIG_RESLIDE_SHARED_CACHE		# <reslide_shared_cache>

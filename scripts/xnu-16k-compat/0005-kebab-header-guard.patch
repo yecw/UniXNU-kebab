@@ -1,0 +1,18 @@
+MASTER.arm64.kebab passes -DKEBAB=1 and KEBAB.h also defines KEBAB. The kernel
+build tolerates the redefinition, but the archive builders compile the device
+driver against the same compile records with -Werror and without xnu's
+-Wno-macro-redefined. Guard the header definition.
+
+diff --git a/pexpert/pexpert/arm64/KEBAB.h b/pexpert/pexpert/arm64/KEBAB.h
+--- a/pexpert/pexpert/arm64/KEBAB.h
++++ b/pexpert/pexpert/arm64/KEBAB.h
+@@ -17,7 +17,9 @@
+ #define NO_MONITOR 1
+ #define NO_ECORE 1
+ 
++#ifndef KEBAB
+ #define KEBAB
++#endif
+ #define ARM_ARCH_TIMER
+ 
+ #define __ARM_ARCH__              8

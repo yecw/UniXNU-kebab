@@ -1,0 +1,18 @@
+The iig of Xcode 16 generates DriverKit RPC code that reads IORPC.kernelContent,
+but it is the IOKit header (iokit/IOKit/IORPC.h) that the generated DriverKit
+headers resolve IORPC from. xnu-10063 carries the field there under KERNEL;
+xnu-8796 does not. Add the same KERNEL-only field (DriverKit RPC state only).
+
+diff --git a/iokit/IOKit/IORPC.h b/iokit/IOKit/IORPC.h
+--- a/iokit/IOKit/IORPC.h
++++ b/iokit/IOKit/IORPC.h
+@@ -227,6 +227,9 @@ struct IORPC {
+ 	IORPCMessageMach * message;
+ 	IORPCMessageMach * reply;
+ 	uint32_t           sendSize;
+ 	uint32_t           replySize;
++#ifdef KERNEL
++	IORPCMessage     * kernelContent;
++#endif /* KERNEL */
+ };
+ typedef struct IORPC IORPC;

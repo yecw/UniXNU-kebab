@@ -1,0 +1,17 @@
+kebab_owner_os_impl.h calls qsort(), which xnu-8796 provides in bsd/kern/qsort.c
+but no header declares for this file. Declare it locally (the kernel qsort, not
+kx_qsort, keeps the call site unchanged).
+
+diff --git a/bsd/dev/kebab_owner_os_impl.h b/bsd/dev/kebab_owner_os_impl.h
+--- a/bsd/dev/kebab_owner_os_impl.h
++++ b/bsd/dev/kebab_owner_os_impl.h
+@@ -5,6 +5,9 @@
+ #include "kebab_owner_os_contract.h"
+ #include "kebab_owner_os_anchor.h"
+ 
++/* bsd/kern/qsort.c is linked into this kernel; 8796 has no public header for it. */
++extern void qsort(void *, size_t, size_t, int (*)(const void *, const void *));
++
+ #define KOOS_DEPTH 128u
+ #define KOOS_CHILDREN 32768u
+ #define KOOS_NAMES_BYTES (64u * 1024u)

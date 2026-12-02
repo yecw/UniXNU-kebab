@@ -1,0 +1,20 @@
+XNU 8796 was written for the DriverKit iig of its own toolchain. The iig of
+Xcode 16 generates OSObject/IOUserClient RPC code that reads IORPC.kernelContent,
+which xnu-8796's iokit/DriverKit/IORPC.h does not declare (xnu-10063's
+iokit/IOKit/IORPC.h does, under KERNEL). Add the same KERNEL-only field so the
+generated code compiles against this header. It is DriverKit RPC state only;
+kebab has no DriverKit driver, and no other kernel path uses the field.
+
+diff --git a/iokit/DriverKit/IORPC.h b/iokit/DriverKit/IORPC.h
+--- a/iokit/DriverKit/IORPC.h
++++ b/iokit/DriverKit/IORPC.h
+@@ -222,6 +222,9 @@ struct IORPC {
+ 	IORPCMessageMach * message;
+ 	IORPCMessageMach * reply;
+ 	uint32_t           sendSize;
+ 	uint32_t           replySize;
++#ifdef KERNEL
++	IORPCMessage     * kernelContent;
++#endif /* KERNEL */
+ };
+ typedef struct IORPC IORPC;
