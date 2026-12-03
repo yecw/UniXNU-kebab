@@ -161,9 +161,9 @@
   if (root_dev != makedev(system.major_number, system.minor_number)) return EINVAL;
   char path[64];
   snprintf(path, sizeof(path), "/dev/%s", data.bsd_name);
-- printf("KEBAB APFS PROBE: target uuid=EF45F98E-9F6C-43DB-B7C6-F418CA77429B path=%s dev=%u/%u backing=%llx System=%u/%u readonly=1\n",
+- printf("KEBAB APFS PROBE: target uuid=415E540F-ABCF-4E22-A9B6-67D66E455B97 path=%s dev=%u/%u backing=%llx System=%u/%u readonly=1\n",
 -     path, data.major_number, data.minor_number, data.backing_id, system.major_number, system.minor_number);
-+ printf("KEBAB APFS PROBE: target uuid=EF45F98E-9F6C-43DB-B7C6-F418CA77429B path=%s dev=%u/%u backing=%llx System=%u/%u readonly=%u\n",
++ printf("KEBAB APFS PROBE: target uuid=415E540F-ABCF-4E22-A9B6-67D66E455B97 path=%s dev=%u/%u backing=%llx System=%u/%u readonly=%u\n",
 +     path, data.major_number, data.minor_number, data.backing_id, system.major_number, system.minor_number, !write_file);
   /* Structure offsets recovered from this target's original mount_apfs.
    * The descriptor is copied to the current init task's scratch page;

@@ -4,7 +4,22 @@
 
 项目使用 Mu-Silicium UEFI 和 DarwinBoot 引导自编译 XNU 8796.141.3，通过板级驱动、设备树和固定供体 ABI 接入硬件，再启动原版 launchd、UIKit 与 SpringBoard。用户态来自 iPhone X / D22AP；硬件适配面向 SM8250，不代表完整模拟 Apple A11。
 
-**当前 GPU 里程碑：0609 已完成 A650 真实命令执行、ZAP 认证和确定性离屏绘制。SpringBoard 继续使用 CPU 显示路径，完整 Metal 加速仍在开发。** 当前主线为 `main`。
+**上游 `main` GPU 里程碑：0609 已完成 A650 真实命令执行、ZAP 认证和确定性离屏绘制。SpringBoard 继续使用 CPU 显示路径，完整 Metal 加速仍在开发。**
+
+### 本 fork（yecw）16 KiB / csfix 线 — 2026-12-04
+
+面向 KB2000（128 GB）的 16 KiB 页 bring-up 进度（详细流水见 [16K-BRING-UP-20261203](docs/16K-BRING-UP-20261203.md)）：
+
+| 阶段 | 状态 |
+| --- | --- |
+| 内核 → mountroot / 加密 Data / systembag / watchdog | 已过 |
+| owner DSC + 双模块 trust cache + launchd Early boot | 已过 |
+| tool=12 用户态；GOP 显示枚举越过 `0x19b968ca8` | 已过 |
+| `/chosen/display-scale=3` + 一次性 `hios-mg-cache-reset` | 已过（后续启动 no-op） |
+| **实机 UI** | **蓝色苹果 logo + 启动进度条**（人工确认） |
+| 进度条之后（Setup / migrator / SpringBoard 桌面） | **进行中**（长 soak） |
+
+说明：本 fork 当前目标是越过进度条后的用户态墙；上表不替代下方上游 0609 资格表。`hios-mg-cache-reset` 只在实测 plan 匹配时挪走旧 MG cache **一次**，不是每次启动都清。
 
 ## 当前开发状态
 
@@ -79,7 +94,10 @@ GPU 开发链路覆盖 **GMU/HFI → GPU VM/GX → SQE/CP/Ringbuffer → ZAP →
 ## 构建与开发
 
 ```sh
+# 上游
 git clone --branch main --recurse-submodules https://github.com/GFander/UniXNU-kebab.git
+# 本 fork（16 KiB / csfix 进度）
+# git clone --branch csfix-local https://github.com/yecw/UniXNU-kebab.git
 cd UniXNU-kebab
 ```
 

@@ -281,6 +281,10 @@ def main():
                         ('dram-size', struct.pack('<Q', args.dram_size)),
                         ('firmware-version', b'kebab-uefi-1.0\0'),
                         ('crypto-hash-method', b'sha2-384\0'),
+                        # MobileGestalt screen class: /chosen display-scale (u32).
+                        # Scale 0 → FBSDisplayMode preferredScale=0 / SpringBoard SIGTRAP.
+                        # 参考: refs/raphael/tools/mkadt.py:219-223
+                        ('display-scale', struct.pack('<I', 3)),
                         *([('root-matching', ('<dict><key>IOProviderClass</key><string>IOMedia</string>'
                                               '<key>IOPropertyMatch</key><dict><key>UUID</key><string>' +
                                               args.root_match_volume_uuid.upper() + '</string></dict></dict>\0').encode())]
@@ -301,7 +305,8 @@ def main():
         node('cpus', children=cpus),
         *([node('psci', [('compatible', b'arm,psci-1.0\0'),
                          ('method', args.psci_method.encode() + b'\0')])] if len(cpus) > 1 else []),
-        node('defaults', [('sleep-disabled', struct.pack('<I', 1))]),
+        node('defaults', [('sleep-disabled', struct.pack('<I', 1)),
+                        ('no-effaceable-storage', struct.pack('<I', 1))]),  # refs/raphael/tools/mkadt.py:336
         node('options', []),
         *([node('buttons', [('compatible', b'buttons\0'), ('device_type', b'buttons\0'),
                             ('button-names', b'hold\0voldown\0volup\0'),

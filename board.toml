@@ -29,8 +29,8 @@ fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustC
 # GPT entry "userdata" on LU0 of this device (measured from UEFI):
 #   first=313312, last=0x3A847FF, logical block size 4096
 [userdata]
-first_lba = 313312
-last_lba = 0x3A847FF
+first_lba = 0x2c7420
+last_lba = 0x1D197FA
 lba_bytes = 4096
 windows = [
   { name = "OS", component = "OS" },

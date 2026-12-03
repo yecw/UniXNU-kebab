@@ -50,7 +50,7 @@
   if(error)return error;
   if(vnode_vtype(node)!=VBLK||vnode_specrdev(node)!=makedev(data.major_number,data.minor_number))error=EAUTH;
   vnode_put(node);
-- if(!error)printf("KEBAB DATA FORMAT: target UUID4C56203C-CFE8-4DFF-BF8E-BB48D852C936 %s dev=%u/%u backing=%llx; System/Preboot distinct, System RO\n",
+- if(!error)printf("KEBAB DATA FORMAT: target UUIDE7D9AF94-7CD6-42D5-8097-4718357DE323 %s dev=%u/%u backing=%llx; System/Preboot distinct, System RO\n",
 + if(!error)printf("KEBAB DATA FORMAT: add-Data container UUID0E25F331-6279-458A-9CFE-F39598DA17AA %s dev=%u/%u backing=%llx; exactly System/Preboot, no Data; System RO\n",
       KDF_DEVICE,data.major_number,data.minor_number,(unsigned long long)data.backing_id);
   return error;
@@ -94,7 +94,7 @@
 +  if(strncmp(text,"disk1s",6))continue;
 +  ++volumes;
 +  bool known=(!strcmp(text,system->bsd_name)&&!strcmp(identity,"DADD93F8-DBBF-4B17-A1DF-0F11E64172F7"))||
-+      (!strcmp(text,preboot->bsd_name)&&!strcmp(identity,"EF45F98E-9F6C-43DB-B7C6-F418CA77429B"));
++      (!strcmp(text,preboot->bsd_name)&&!strcmp(identity,"415E540F-ABCF-4E22-A9B6-67D66E455B97"));
 +  if(!known||media->isInactive())bad=true;
 + }
 + if(!iterator->isValid())bad=true;iterator->release();
