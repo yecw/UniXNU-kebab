@@ -90,8 +90,20 @@ configuration = ["XNU_NATIVE_UFS=n，使用 0070 板级驱动。"]
 procedure = ["使用本次编译树的 KebabPrelinkBindings.cpp 和 IOBlockStorageDevice.h 运行 audit-storage-abi.py。"]
 findings = ["移除 0490 的首块诊断读取。按同板 1335cfd 同步新 Preboot UUID，重编后通过供体 ABI 检查。"]
 completion = ["核对 10 个绑定与 22 个桥接槽位，再验证 APFS、SystemOS 和加密 Data 挂载。"]
-limits = ["20H392 userdata 写入有 121 组成功回执。当前镜像仅含 System 与 Preboot，无旧 Data。"]
-next_action = ["0256 新增一次失败，APFS slot 1 已占用。工具 3 只读恢复通过，Data 未挂载。只查能保留 Preboot 的匹配参考，禁止重建、覆盖和重放。"]
+limits = ["手机仍为 System 与 Preboot 两卷。0256 已执行一次，APFS 索引 1 被占用。工具 3 只读恢复通过，Data 未挂载。新三卷镜像仅在主机核验，空 Data 未加密。"]
+next_action = ["查找同板从空 Data 到加密 Data 的已验证流程。保留手机已有记录，不重放工具 2。"]
+[[area.evidence]]
+kind = "source"
+reference = "docs/16K-P32-20261227.md"
+result = "主机独立重编三卷布局的只读验证内核。新 Preboot 匹配、启动包回读、存储 ABI、APFS 根路由和 12 组早期 USB 检查通过。未做设备验证。"
+[[area.evidence]]
+kind = "source"
+reference = "docs/16K-P32-20261227.md"
+result = "独立重建 System、Data、Preboot 三卷布局，SystemOS 属性与摘要通过，官方 sparse 展开回验和同板 RAW、零填充核验均通过。"
+[[area.evidence]]
+kind = "source"
+reference = "docs/16K-P32-20261227.md"
+result = "30 份同板成功挂载日志均报告 System 和 Data 没有卷组，27 份继续完成 launchd 早期启动。0256 替换了 0255 的目标检查，未提供原地调换卷序的操作。"
 [[area.evidence]]
 kind = "source"
 reference = "docs/16K-P32-20261227.md"
@@ -117,6 +129,10 @@ next_action = ["对照冻结版本检查帧提交与可见画面。"]
 kind = "source"
 reference = "patches/xnu-8796-kebab/0377-kebab-configure-original-CA-linear-CPU-framebuffer-policy.patch"
 result = "保留线性 CPU framebuffer 路线。"
+[[area.evidence]]
+kind = "source"
+reference = "docs/16K-P32-20261227.md"
+result = "17 份维护镜像的显示资源一致。主机观察测试通过并拒绝六种错误改动，编译产物中显示分派检查 INTID 115。"
 
 [[area]]
 id = "input"
@@ -163,6 +179,10 @@ result = "列出客户端版本、混合页测试、pipa 提交能力及失败�
 kind = "source"
 reference = "docs/16K-BRING-UP-20261203.md"
 result = "历史 Soft GPU 记录只覆盖部分初始化步骤。"
+[[area.evidence]]
+kind = "source"
+reference = "docs/16K-P32-20261227.md"
+result = "同板 16 KiB 分配和 4 KiB GPU 映射分别核对。两轮 424 个绘制命令字的文本摘要与 0609 一致。未取得本机 Fence、像素回读、GPU IRQ 或 Metal 运行证据。"
 
 [[area]]
 id = "network"
