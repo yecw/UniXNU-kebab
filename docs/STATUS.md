@@ -1,3 +1,15 @@
+## 2026-12-27 · 16 KiB 启动验证
+
+[P3.1](16K-P31-20261227.md) 使用官方 DarwinBoot 的 32 MiB 对齐和 nuwa 的
+Darwin 22 参数布局。独立 EFI 和整机 FD 均已编译，已核对固件内的实际加载器。
+XnuPrelink 通过设备配置选用 GFander 的 20H392 实现。
+[P3.2](16K-P32-20261227.md#只读启动验证) 已写入 System 和 Preboot，121 个分块全部成功。
+实机已运行原版 PID 1。[首次维护](16K-P32-20261227.md#首次维护) 已通过模式 16 冷恢复、
+SystemOS 完整摘要、系统全树、固件和共享缓存映射检查。用户态停在 MKB_INIT。
+[一次新增与只读验证](16K-P32-20261227.md#一次新增与只读验证) 确认 Preboot 占用 APFS slot 1，
+原版工具新增 Data 失败，退出码 73。只读恢复记录通过，已回到 fastboot。
+禁止重建、覆盖或重放创建镜像。下列实机结论属于历史版本。
+
 ## 0609 A650_FIRST_RENDER=PASS — 2026-11-05
 
 Actual609 PAS INIT/MEM_SETUP/AUTH returned0/0, independently qualified by3 identicalCAP45 and frozen memory/17ranges/136pairs/260pages/CP parents. One legal CP_SET_SECURE_MODE(0) completed with its dedicatedGPU fence3; HYP protection and raw secure-mode register remain UNKNOWN. Original605424-word drawing unchanged: two32x32 RGBA8 targets in disjoint views of one64KiBBO, pitch256. Hardware RPTR/shadow248→460, Fence3→4, freshCCU timestamps; every pixel/channel and every padding/guard byte matched. Draw35668us. Three identicalCAP38 f98548e9ce9ccf784c96086e8e810a1f5d1dba1af19bb970f483da135949e7ed. Independent scalar verifier and corrupt-pixel/guard rejection passed.605A5FAIL and608prePAS16 refusal preserved.

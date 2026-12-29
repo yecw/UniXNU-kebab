@@ -6,8 +6,6 @@ hardware, add MMIO/IRQ/SMMU resources, or qualify rendering/presentation.
 from pathlib import Path
 import argparse,copy,hashlib,importlib.util,json,sys
 r=Path(__file__).resolve().parent
-sys.path.insert(0,str(r.parent/'p1-run'))
-from verify_image_lib import Fat32
 
 NODE=([('name',b'kebab-display\0'),('device_type',b'display-subsystem\0'),
        ('compatible',b'unixnu,kebab-gop-display\0')],[])
@@ -25,7 +23,7 @@ def remove_node(tree,required):
  return armio
 
 def change(adt):
- codec=load('gop_adt_codec',r.parent/'cryptex-runtime-20261029/owned-memory.py')
+ codec=load('gop_adt_codec',r/'adt-codec.py')
  tree,end=codec.parse(adt);assert end==len(adt)and codec.encode(tree)==adt
  armio,=[c for c in tree[1]if dict(c[0]).get('name')==b'arm-io\0']
  existing=[c for c in armio[1]if dict(c[0]).get('name')==b'kebab-display\0']
@@ -43,6 +41,8 @@ def change(adt):
  return result
 
 def main():
+ sys.path.insert(0,str(r.parent/'p1-run'))
+ from verify_image_lib import Fat32
  ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('source',type=Path);ap.add_argument('destination',type=Path);a=ap.parse_args()
  assert a.source.resolve()!=a.destination.resolve()and not a.destination.exists()
  payload=a.source.read_bytes();fs=Fat32(payload);files={n:d for n,d,_,_ in fs.walk(fs.root)}

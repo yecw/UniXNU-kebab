@@ -2,8 +2,6 @@
 from pathlib import Path
 import argparse, hashlib, importlib.util, json, struct, sys
 r=Path(__file__).resolve().parent
-sys.path.insert(0,str(r.parent/'p1-run'))
-from verify_image_lib import Fat32
 
 def load(name,path):
     spec=importlib.util.spec_from_file_location(name,path)
@@ -12,7 +10,7 @@ def load(name,path):
 
 def change(adt,mask):
     assert mask in (0,1,2,3), 'Unknown HID input mask'
-    m=load('owned_memory',r.parent/'cryptex-runtime-20261029/owned-memory.py')
+    m=load('owned_memory',r.parent/'driver-standardization/adt-codec.py')
     tree,end=m.parse(adt);assert end==len(adt)
     defaults,=[c for c in tree[1] if dict(c[0]).get('name')==b'defaults\0']
     prop='kebab,hid-input';original=list(defaults[0])
@@ -29,6 +27,8 @@ def change(adt,mask):
     return new
 
 def main():
+    sys.path.insert(0,str(r.parent/'p1-run'))
+    from verify_image_lib import Fat32
     p=argparse.ArgumentParser();p.add_argument('source',type=Path);p.add_argument('destination',type=Path)
     p.add_argument('--mask',type=int,choices=range(4),required=True);a=p.parse_args()
     assert a.source.resolve()!=a.destination.resolve()

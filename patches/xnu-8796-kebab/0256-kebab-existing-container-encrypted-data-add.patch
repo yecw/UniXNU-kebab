@@ -94,7 +94,7 @@
 +  if(strncmp(text,"disk1s",6))continue;
 +  ++volumes;
 +  bool known=(!strcmp(text,system->bsd_name)&&!strcmp(identity,"DADD93F8-DBBF-4B17-A1DF-0F11E64172F7"))||
-+      (!strcmp(text,preboot->bsd_name)&&!strcmp(identity,"415E540F-ABCF-4E22-A9B6-67D66E455B97"));
++      (!strcmp(text,preboot->bsd_name)&&!strcmp(identity,"2A40438D-8F63-4A0E-ABB8-985A08A19DBE"));
 +  if(!known||media->isInactive())bad=true;
 + }
 + if(!iterator->isValid())bad=true;iterator->release();

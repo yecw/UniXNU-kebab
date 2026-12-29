@@ -2,7 +2,19 @@
 
 当前状态见 [STATUS.md](STATUS.md)，功能总览见[首页](../README.md)。适配方法参考 [UniXNU 移植指南](https://unixnu.com/zh/porting/)，文件职责参考[官方设备仓库说明](https://unixnu.com/zh/porting/device-repository)。本仓库现有布局与新版模板的差距见 [REPOSITORY-LAYOUT.md](REPOSITORY-LAYOUT.md)。
 
-## 实际构建路线
+## csfix-local 的 16 KiB 构建（2026-12-27）
+
+本分支使用 [有序清单](../patches/xnu/series)，先回放 KEBAB 板级补丁，再回放
+`scripts/xnu-16k-compat` 的 Xcode 16 兼容补丁。只有列入清单的补丁才会生效。
+当前按 [P3.1 主机构建记录](16K-P31-20261227.md) 使用 format 2 和配套的
+20H392 profile。设备目录提供 Darwin 22 加载器，feeds 选择 GFander 预链接组件。
+`kernel/kernel.macho` 仍需执行参考 watchdog 映射和存储审计。已验证独立 EFI、
+内核及整机 FD 中加载器的布局。FD 的 payload 区为空，未验证实机交接。
+
+[P0 至 P2 独立回放](16K-ALIGNMENT-20261227.md) 用于复核。保留旧工作台的本地引用，
+不要直接用它重建检查点。下文的历史验收流程适用于原 GFander 基线。
+
+## GFander 历史验收路线
 
 当前验收路线使用 Apple OSS XNU 8796.141.3，16 KiB 页，板级 `KEBAB`，DEVELOPMENT ARM64；共同补丁按 `patches/xnu-8796-kebab/*.patch` 文件名排序，再应用四个 `patches/hosts/macos-dxb-13.5/*.patch` 主机补丁。0485源码的5,281 项源码清单不覆盖外部 Xcode、SDK、KDK、供体二进制和私有设备输入。
 

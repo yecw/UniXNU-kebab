@@ -1,5 +1,12 @@
 # UniXNU-kebab
 
+**2026-12-28 · 16 KiB 启动验证**　原版 20H392 已通过系统全树与共享缓存映射检查，启动停在 MKB_INIT。
+[加密 Data 新增失败](docs/16K-P32-20261227.md#一次新增与只读验证)，APFS 索引 1 已由 Preboot 占用。
+已完成只读复验，禁止重建、覆盖或重放创建。图形界面与 A650 尚未验收。
+本轮进展见 [只读启动记录](docs/16K-P32-20261227.md#只读启动验证)、
+[Darwin 22 加载器和预链接](docs/16K-P31-20261227.md) 和 [移植记录](porting.toml)。
+以下设备结果属于历史版本。
+
 在 **OnePlus 8T（一加 8T，kebab / Qualcomm SM8250）** 上移植原生 XNU，运行原版 **iOS 16.7.16（20H392）用户态**。
 
 项目使用 Mu-Silicium UEFI 和 DarwinBoot 引导自编译 XNU 8796.141.3，通过板级驱动、设备树和固定供体 ABI 接入硬件，再启动原版 launchd、UIKit 与 SpringBoard。用户态来自 iPhone X / D22AP；硬件适配面向 SM8250，不代表完整模拟 Apple A11。
