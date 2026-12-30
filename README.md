@@ -1,5 +1,12 @@
 # UniXNU-kebab
 
+## 16K 迁移进度
+
+- [原版 IOSurface](docs/IOSURFACE-MIGRATION.md) 的 `0625`–`0627` 停止发布内置 `KebabSurfaceRoot`，拒绝用内置 ID 抓取合成帧，自测改查原版根服务。内置对象仍参与编译，A650 导入、scaler 和桌面硬件加速尚未验收。
+- [官方布局迁移](docs/OFFICIAL-LAYOUT-MIGRATION.md) 保留生产 ADT 和 15 个 yecw 子模块。内核使用 [格式 2 构建入口](docs/DEVELOPMENT.md) 和 20H392 供体。独立 DTS 用于主机核对，打包入口仍拒绝生成镜像。
+
+下文的实机结果属于历史基线，不能据此判断本次合并后的设备状态。
+
 在 **OnePlus 8T（一加 8T，kebab / Qualcomm SM8250）** 上移植原生 XNU，运行原版 **iOS 16.7.16（20H392）用户态**。
 
 项目使用 Mu-Silicium UEFI 和 DarwinBoot 引导自编译 XNU 8796.141.3，通过板级驱动、设备树和固定供体 ABI 接入硬件，再启动原版 launchd、UIKit 与 SpringBoard。用户态来自 iPhone X / D22AP；硬件适配面向 SM8250，不代表完整模拟 Apple A11。

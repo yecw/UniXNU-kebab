@@ -1,0 +1,217 @@
+--- a/bsd/dev/kebab_spmi_clients.h
++++ b/bsd/dev/kebab_spmi_clients.h
+@@ -26,6 +26,10 @@
+ kebab_spmi_keys_sample(uint8_t raw[4]);
+ int
+ kebab_spmi_keys_config(uint8_t gpio6[3], uint8_t gpio7[3]);
++bool
++kebab_spmi_keys_gpio_writes_enabled(void);
++int
++kebab_spmi_keys_gpio7_pullup_repair(void);
+ int
+ kebab_spmi_rail_enable_read_locked(const char *rail, const char *peripheral,
+     uint8_t *out);
+--- a/bsd/dev/kebab_spmi_keys.c
++++ b/bsd/dev/kebab_spmi_keys.c
+@@ -70,10 +70,10 @@
+  * inside the GPIO's 0x100-byte page.
+  *
+  * The vendor device tree asks for an enabled input with a pull-up
+- * (input-enable, bias-pull-up, power-source 1).  This kernel never writes the
+- * PMIC, so the state has to come from the boot firmware; the keys driver
+- * reports these bytes and withholds a key whose pin is not configured that
+- * way, instead of turning a disabled input into a permanent press.
++ * (input-enable, bias-pull-up, power-source 1).  Reads diagnose firmware
++ * state; an optional gated write (kebab_keys_gpio_write=1) can repair
++ * DIG_PULL_CTL only when mode/en already match and pull is pull-down,
++ * following pinctrl-spmi-gpio PMIC_GPIO_PULL_UP_30=0 (BRING-UP-STATE.md:8870).
+  */
+ static int
+ kebab_spmi_keys_config_unserialized(uint8_t gpio6[3], uint8_t gpio7[3])
+@@ -131,4 +131,126 @@
+ 	kebab_spmi_bus_unlock();
+ 	return result;
+ }
++
++/*
++ * Gated PM8150 GPIO7 DIG_PULL_CTL repair (BRING-UP-STATE.md:8850-8870).
++ * Reference values: linux drivers/pinctrl/qcom/pinctrl-spmi-gpio.c
++ * PMIC_GPIO_REG_DIG_PULL_CTL=0x42, PMIC_GPIO_PULL_DOWN=4,
++ * include/dt-bindings/pinctrl/qcom,pmic-gpio.h PMIC_GPIO_PULL_UP_30=0.
++ * Write path mirrors kebab_spmi_pon_reason_write: boot-arg gate, owned APID,
++ * bus_prepare_write, rw_write, observer readback.
++ */
++#define KEBAB_SPMI_KEYS_PULL_UP_30 0x00u
++#define KEBAB_SPMI_KEYS_PULL_DOWN  0x04u
++
++bool
++kebab_spmi_keys_gpio_writes_enabled(void)
++{
++	static bool parsed, gate;
++	uint32_t enabled = 0;
++
++	if (!parsed) {
++		parsed = true;
++		gate = PE_parse_boot_argn("kebab_keys_gpio_write", &enabled,
++		    sizeof(enabled)) && enabled != 0;
++		printf("KEBAB SPMI: kebab_keys_gpio_write=%u: keys GPIO pull writes %s\n",
++		    enabled, gate ? "ENABLED" : "disabled (default)");
++	}
++	return gate;
++}
++
++int
++kebab_spmi_keys_gpio7_pullup_repair(void)
++{
++	uint32_t apid, ppid, i;
++	uint8_t mode = 0, pull = 0, en = 0, readback = 0;
++	bool readback_ok = false;
++	int rc;
++
++	if (!kebab_spmi_keys_gpio_writes_enabled()) {
++		printf("KEBAB KEYS: kebab_keys_gpio_write is off; refusing GPIO7 pull repair\n");
++		return -1;
++	}
++	if (!kebab_spmi_bus_ready() ||
++	    !kebab_spmi_version_known(kebab_spmi_bus_version()) ||
++	    kebab_spmi_bus_version() < 0x50000000u) {
++		printf("KEBAB KEYS: SPMI bus not ready for GPIO7 pull repair\n");
++		return -1;
++	}
++
++	kebab_spmi_bus_lock();
++	ppid = (KEBAB_SPMI_PON_SID << 8) | (KEBAB_SPMI_KEYS_GPIO7_PULL >> 8);
++	if (kebab_spmi_reader(ppid, &apid) != 0) {
++		printf("KEBAB KEYS: no APID for GPIO7 PPID 0x%03x; no pull repair\n",
++		    ppid);
++		kebab_spmi_bus_unlock();
++		return -1;
++	}
++	if (kebab_spmi_obs_read_ex(apid, KEBAB_SPMI_PON_SID,
++	    KEBAB_SPMI_KEYS_GPIO7_MODE, kebab_spmi_bus_next_attempt(),
++	    false, false, &mode) != 0 ||
++	    kebab_spmi_obs_read_ex(apid, KEBAB_SPMI_PON_SID,
++	    KEBAB_SPMI_KEYS_GPIO7_PULL, kebab_spmi_bus_next_attempt(),
++	    false, false, &pull) != 0 ||
++	    kebab_spmi_obs_read_ex(apid, KEBAB_SPMI_PON_SID,
++	    KEBAB_SPMI_KEYS_GPIO7_EN, kebab_spmi_bus_next_attempt(),
++	    false, false, &en) != 0) {
++		printf("KEBAB KEYS: could not re-read GPIO7 mode/pull/en before repair\n");
++		kebab_spmi_bus_unlock();
++		return -1;
++	}
++	if ((mode & 0x03u) != 0 || (en & 0x80u) == 0) {
++		printf("KEBAB KEYS: GPIO7 mode=0x%02x en=0x%02x not an enabled input; refusing pull-only repair\n",
++		    mode, en);
++		kebab_spmi_bus_unlock();
++		return -1;
++	}
++	if ((pull & 0x07u) == KEBAB_SPMI_KEYS_PULL_UP_30) {
++		printf("KEBAB KEYS: GPIO7 pull already 0x%02x (PULL_UP_30); no write\n",
++		    pull);
++		kebab_spmi_bus_unlock();
++		return 0;
++	}
++	if ((pull & 0x07u) != KEBAB_SPMI_KEYS_PULL_DOWN) {
++		printf("KEBAB KEYS: GPIO7 pull=0x%02x is not PULL_DOWN(4); refusing unknown repair\n",
++		    pull);
++		kebab_spmi_bus_unlock();
++		return -1;
++	}
++
++	printf("KEBAB KEYS: GPIO7 pull repair: DIG_PULL_CTL 0x%04x 0x%02x -> 0x%02x (PMIC_GPIO_PULL_UP_30)\n",
++	    KEBAB_SPMI_KEYS_GPIO7_PULL, pull, KEBAB_SPMI_KEYS_PULL_UP_30);
++	kebab_spmi_bus_prepare_write(apid);
++	rc = kebab_spmi_rw_write(apid, KEBAB_SPMI_PON_SID,
++	    KEBAB_SPMI_KEYS_GPIO7_PULL, KEBAB_SPMI_KEYS_PULL_UP_30);
++	if (rc != 0) {
++		printf("KEBAB KEYS: GPIO7 pull write failed; leaving volume-down withheld\n");
++		kebab_spmi_bus_unlock();
++		return -1;
++	}
++	for (i = 0; i < 20u; i++) {
++		if (kebab_spmi_obs_read_ex(apid, KEBAB_SPMI_PON_SID,
++		    KEBAB_SPMI_KEYS_GPIO7_PULL, kebab_spmi_bus_next_attempt(),
++		    false, false, &readback) == 0) {
++			readback_ok = true;
++			if (readback == KEBAB_SPMI_KEYS_PULL_UP_30) {
++				break;
++			}
++		}
++		delay(1000);
++	}
++	kebab_spmi_bus_unlock();
++	if (!readback_ok) {
++		printf("KEBAB KEYS: FAIL: GPIO7 pull write done but unread\n");
++		return -1;
++	}
++	if (readback != KEBAB_SPMI_KEYS_PULL_UP_30) {
++		printf("KEBAB KEYS: FAIL: GPIO7 pull readback 0x%02x, want 0x%02x\n",
++		    readback, KEBAB_SPMI_KEYS_PULL_UP_30);
++		return -1;
++	}
++	printf("KEBAB KEYS: GPIO7 pull repair verified: readback 0x%02x\n",
++	    readback);
++	return 0;
++}
+ #endif /* KEBAB */
+--- a/bsd/dev/kebab_keys.c
++++ b/bsd/dev/kebab_keys.c
+@@ -58,6 +58,8 @@
+  */
+ extern int kebab_spmi_keys_sample(uint8_t raw[4]);
+ extern int kebab_spmi_keys_config(uint8_t gpio6[3], uint8_t gpio7[3]);
++extern bool kebab_spmi_keys_gpio_writes_enabled(void);
++extern int kebab_spmi_keys_gpio7_pullup_repair(void);
+ 
+ /* bsd/kern/bsd_init.c calls this; the polling thread never returns. */
+ int kebab_keys_start(void);
+@@ -554,11 +556,10 @@
+ 	}
+ 
+ 	/*
+-	 * The vendor pinctrl state is an enabled input with a pull-up.  Reading
+-	 * it is a diagnosis, not a repair: this driver never writes the PMIC.
+-	 * A key whose pin is not configured that way is withheld, because an
+-	 * inactive input that reads low would otherwise become a permanent
+-	 * press of an active-low key.
++	 * The vendor pinctrl state is an enabled input with a pull-up.  When
++	 * firmware left GPIO7 as pull-down, an optional gated repair
++	 * (kebab_keys_gpio_write=1) writes DIG_PULL_CTL to PULL_UP_30 before
++	 * enable decisions (BRING-UP-STATE.md:8850-8870; pinctrl-spmi-gpio).
+ 	 */
+ 	int hid_config_status = kebab_spmi_keys_config(gpio6, gpio7);
+ 	if (hid_config_status == 0) {
+@@ -574,6 +575,23 @@
+ 		    gpio7[0], gpio7[1], gpio7[2],
+ 		    down_ok ? "enabled input with pull-up" :
+ 		    "NOT an enabled input with pull-up");
++		if (!down_ok && kebab_spmi_keys_gpio_writes_enabled() &&
++		    kebab_spmi_keys_gpio7_pullup_repair() == 0 &&
++		    kebab_spmi_keys_config(gpio6, gpio7) == 0) {
++			up_ok = (gpio6[0] & 0x03) == 0 && (gpio6[1] & 0x07) < 4 &&
++			    (gpio6[2] & 0x80) != 0;
++			down_ok = (gpio7[0] & 0x03) == 0 && (gpio7[1] & 0x07) < 4 &&
++			    (gpio7[2] & 0x80) != 0;
++			printf("KEBAB KEYS: after GPIO7 pull repair: GPIO6 "
++			    "mode=0x%02x pull=0x%02x en=0x%02x -> %s; GPIO7 "
++			    "mode=0x%02x pull=0x%02x en=0x%02x -> %s\n",
++			    gpio6[0], gpio6[1], gpio6[2],
++			    up_ok ? "enabled input with pull-up" :
++			    "NOT an enabled input with pull-up",
++			    gpio7[0], gpio7[1], gpio7[2],
++			    down_ok ? "enabled input with pull-up" :
++			    "NOT an enabled input with pull-up");
++		}
+ 		if (!up_ok) {
+ 			printf("KEBAB KEYS: volume-up withheld: PM8150 GPIO6 is "
+ 			    "not an enabled input with a pull-up, and this "
+@@ -644,7 +662,7 @@
+ 	 * backboardd could not see power for wake (live KB2000: pull=0x04;
+ 	 * qualified 0479/0480: pull=0x00). Publish when config was readable and
+ 	 * at least volume-up is confirmed; withheld volume-down stays quiet.
+-	 * Gated PMIC GPIO pull write remains BRING-UP-STATE.md:8870 (not here). */
++	 * GPIO7 pull repair is kebab_keys_gpio_write (BRING-UP-STATE.md:8870). */
+ 	if (hid_config_status == 0 && up_ok)
+ 		kebab_hid_backend_ready(KEBAB_HID_KEYS, kk.poll_ms * 1000u, 0);
+ 	else

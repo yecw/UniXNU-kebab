@@ -1,0 +1,62 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -1334,43 +1334,11 @@
+         *image=kc_image{};image->handle=data;image->source=5;image->width=17;image->height=13;image->stride=80;
+         image->format=KEBAB_FB_FORMAT_BGRA;image->total=bytes;image->stable=1;image->flags=1;return 0;
+     }
+-    if(source!=2 && source!=3)return 95;
+-    if(source==2 && argument)return 22;
+-    KebabSurface *surface=source==2?kebab_surface_copy_boot_framebuffer():kebab_surface_copy(argument);
+-    if(!surface)return 2;
+-    uint32_t bytes=0;int error=0;uint8_t *data=NULL,*check=NULL;IOMemoryMap *map=NULL;
+-    if(!surface->memory || surface->planeCount>1 || surface->bytesPerElement!=4 ||
+-        surface->elementWidth!=1 || surface->elementHeight!=1)error=95;
+-    else error=kc_image_extent(surface->width,surface->height,surface->bytesPerRow,surface->offset,
+-        surface->allocSize,surface->memory->getLength(),&bytes);
+-    if(!error) {
+-        data=(uint8_t *)IOMalloc(bytes);check=(uint8_t *)IOMalloc(bytes);
+-        if(!data||!check)error=12;
++    if(source==2 || source==3) {
++        IOLog("KEBAB CAPTURE: source %u rejected; built-in KebabSurface IDs are not original IOSurface compositor frames\n", source);
++        return 95;
+     }
+-    if(!error) {
+-        /* CPU mapping has its own retained lifetime and read-only permissions.
+-         * No shared descriptor prepare()/complete() or shared lazy kernelMap
+-         * mutation: Apple's prepare contract requires caller serialization. */
+-        map=surface->memory->createMappingInTask(kernel_task,0,
+-            kIOMapAnywhere|kIOMapReadOnly|surface->mapCache);
+-        if(!map||!map->getVirtualAddress()||surface->offset>map->getLength()||bytes>map->getLength()-surface->offset)error=5;
+-    }
+-    if(!error) {
+-        const void *pixels=(const void *)(uintptr_t)(map->getVirtualAddress()+surface->offset);
+-        error=11;
+-        for(unsigned attempt=0;attempt<3;attempt++) {
+-            OSMemoryBarrier();memcpy(data,pixels,bytes);OSMemoryBarrier();memcpy(check,pixels,bytes);OSMemoryBarrier();
+-            if(!memcmp(data,check,bytes)){error=0;break;}
+-        }
+-    }
+-    if(!error) {
+-        *image=kc_image{};image->handle=data;image->source=source;image->argument=argument;
+-        image->width=surface->width;image->height=surface->height;image->stride=surface->bytesPerRow;image->format=surface->pixelFormat;
+-        image->total=bytes;image->stable=1;image->flags=2;image->surface_id=surface->id;image->generation=surface->generation;
+-        data=NULL; /* ownership moves to the single leased capture session */
+-    }
+-    OSSafeReleaseNULL(map);if(check)IOFree(check,bytes);if(data)IOFree(data,bytes);surface->release();
+-    return error;
++    return 95;
+ }
+ extern "C" void
+ kebab_capture_close(struct kc_image *image)
+@@ -1388,8 +1356,9 @@
+ extern "C" void
+ kebab_capture_report(void)
+ {
+-    IOLog("KEBAB CAPTURE SOURCE: GOP/Surface use retained readonly mappings and private snapshots; two equal reads, no producer-atomic or GPU-fence claim\n");
+-    kebab_framebuffer_report();kebab_surface_capture_report();
++    IOLog("KEBAB CAPTURE SOURCE: GOP uses retained readonly mappings; built-in KebabSurface table is not original compositor state\n");
++    kebab_framebuffer_report();
++    IOLog("KEBAB SURFACES: built-in table is not queried as original IOSurface state\n");
+ }
+ 
+ bool

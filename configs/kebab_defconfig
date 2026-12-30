@@ -1,18 +1,16 @@
 # Kernel configuration for the OnePlus 8T (SM8250 / kebab).
-# Minimal DT-platform kernel. Device drivers that the UniXNU patches reference
-# are satisfied by scripts/kebab_stubs.c (weak no-op definitions).
-
+# XNU 8796 includes KebabPlatformExpert, KebabCPU and the board pthread
+# sources. The 20H392 prelink supplies the original corecrypto component.
 CONFIG_XNU_BUILD_ARCHIVES=y
-CONFIG_XNU_ARM_DT_PLATFORM=y
-CONFIG_XNU_ARMCPU=y
-CONFIG_XNU_SOURCE_CORECRYPTO14=y
-CONFIG_XNU_SOURCE_PTHREAD=y
+CONFIG_XNU_ARM_DT_PLATFORM=n
+CONFIG_XNU_ARMCPU=n
+CONFIG_XNU_SOURCE_CORECRYPTO14=n
+CONFIG_XNU_SOURCE_PTHREAD=n
 CONFIG_XNU_NATIVE_ARCH_TIMER=y
 CONFIG_XNU_NATIVE_PAN=y
 CONFIG_XNU_CRYPTO_BOOTSTRAP="prelinked"
 
 CONFIG_XNU_ARMVIRT_PLATFORM=n
-CONFIG_XNU_EXTRA_LD_ARCHIVES="{tree}/build/kebab-stubs/libKebabStubs.a"
 
 CONFIG_XNU_NATIVE_UFS=n
 CONFIG_XNU_NATIVE_AES=n

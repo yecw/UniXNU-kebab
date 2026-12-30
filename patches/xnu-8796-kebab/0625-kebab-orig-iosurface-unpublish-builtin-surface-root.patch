@@ -1,0 +1,35 @@
+--- a/iokit/KernelConfigTables.cpp
++++ b/iokit/KernelConfigTables.cpp
+@@ -54,12 +54,6 @@
+     "     'IOProbeScore'    = 10000:32;"
+     "   },"
+     "   {"
+-    "     'IOClass'         = KebabSurfaceRoot;"
+-    "     'IOProviderClass' = IOResources;"
+-    "     'IOResourceMatch' = IOBSD;"
+-    "     'IOMatchCategory' = KebabSurfaceRoot;"
+-    "   },"
+-    "   {"
+     "     'IOClass' = KebabSPMIBus;"
+     "     'IOProviderClass' = IOPlatformDevice;"
+     "     'IONameMatch' = 'kebab,sm8250-spmi';"
+--- a/iokit/Kernel/arm/KebabSurface.cpp
++++ b/iokit/Kernel/arm/KebabSurface.cpp
+@@ -486,13 +486,10 @@
+ 	if (!kebab_surface_init_lock()) {
+ 		return false;
+ 	}
+-	/* Migration step: the original IOSurface kext now provides the IOCoreSurfaceRoot
+-	 * service/user client that userland opens; keep the built-in service under a
+-	 * distinct name so it cannot shadow the original one. */
+-	setName("KebabSurfaceRoot");
+-	setProperty(kIOUserClientClassKey, "KebabSurfaceRootUserClient");
+-	registerService();
+-	IOLog("KEBAB SURF: KebabSurfaceRoot registered (built-in service KebabSurfaceRoot)\n");
++	/* Original IOSurface owns IOCoreSurfaceRoot. Keep the built-in table
++	 * available for leftover compiled callers, but do not publish a second
++	 * surface root or a subset user client. */
++	IOLog("KEBAB SURF: built-in KebabSurfaceRoot unpublished; original IOSurface owns IOCoreSurfaceRoot\n");
+ 	return true;
+ }
+ 

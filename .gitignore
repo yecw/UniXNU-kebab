@@ -19,10 +19,15 @@ __pycache__/
 
 # Local overrides and generated validation/build outputs.
 /local.toml
+local.toml
 /.cache/
 /out/
 /build/
+*.dtb
 
 # Local 16 KiB recipe inputs (symlinks into the workbench)
 refer/
 scripts/build-firehose.sh
+
+# Local-only 20H392 A650 firmware input (see proprietary-files.txt).
+/package/gpu-pipa/GpuFirmwareA650.c

@@ -1,0 +1,34 @@
+name: package
+
+# Official layout expects this workflow to call scripts/package.sh.
+# kebab-ios16-gpu cannot yet emit a flashable image from a clean checkout,
+# so the job records that packaging is not reproducible. A zero exit from
+# the script is treated as a false success.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: run fail-closed packaging entry
+        run: |
+          set +e
+          scripts/package.sh
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "scripts/package.sh succeeded unexpectedly; refusing to treat packaging as reproducible" >&2
+            exit 1
+          fi
+          echo "packaging is not yet reproducible from this public checkout (scripts/package.sh exit $status)"
+          echo "this is a layout placeholder, not a native build or device qualification"

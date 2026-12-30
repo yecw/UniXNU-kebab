@@ -1,0 +1,125 @@
+--- a/iokit/Kernel/arm/KebabDriverSelfTest.cpp
++++ b/iokit/Kernel/arm/KebabDriverSelfTest.cpp
+@@ -17,56 +17,72 @@
+ extern "C" bool kebab_geni_services_selftest(void);
+ extern "C" bool kebab_keys_node_selftest(void);
+ 
+-static bool
+-kebab_client_selftest(const char *name, bool surface)
++static IOService *
++kebab_wait_service(OSDictionary *matching, const char *label)
+ {
+-	OSDictionary *matching = IOService::serviceMatching(name);
+ 	if (matching == NULL) {
+-		return false;
++		return NULL;
+ 	}
+ 	IOService *service = IOService::waitForMatchingService(matching,
+ 	    5ULL * kSecondScale);
+ 	matching->release();
+ 	if (!service) {
+-		IOLog("KEBAB DRIVER TEST: %s not published\n", name);
++		IOLog("KEBAB DRIVER TEST: %s not published\n", label);
++	}
++	return service;
++}
++
++static bool
++kebab_original_surface_selftest(void)
++{
++	/* Userland opens the registry name IOCoreSurfaceRoot. Class matching
++	 * against the old built-in name is no longer the original provider. */
++	IOService *service = kebab_wait_service(
++	    IOService::nameMatching("IOCoreSurfaceRoot"), "IOCoreSurfaceRoot");
++	if (!service) {
+ 		return false;
+ 	}
+ 	IOUserClient *client = NULL;
+ 	IOReturn status = service->newUserClient(kernel_task, NULL, 0, NULL, &client);
+ 	if (status != kIOReturnSuccess || client == NULL) {
+-		IOLog("KEBAB DRIVER TEST: %s open failed 0x%x\n", name, status);
++		IOLog("KEBAB DRIVER TEST: IOCoreSurfaceRoot open failed 0x%x\n", status);
+ 		service->release();
+ 		return false;
+ 	}
+ 	IOExternalMethodArguments args = {};
+ 	uint8_t limits[0x18] = {};
+-	uint64_t dimensions[2] = {};
+-	uint32_t selector = surface ? 13 : 8;
+-	if (surface) {
+-		args.structureOutput = limits;
+-		args.structureOutputSize = sizeof(limits);
+-	} else {
+-		args.scalarOutput = dimensions;
+-		args.scalarOutputCount = 2;
+-	}
+-	status = client->externalMethod(selector, &args, NULL, NULL, NULL);
+-	bool passed = status == kIOReturnSuccess && (surface ?
+-	    args.structureOutputSize == sizeof(limits) && limits[0x16] == 1 :
+-	    args.scalarOutputCount == 2 && dimensions[0] != 0 && dimensions[1] != 0);
+-	/* A missing output must be refused without touching a NULL pointer. */
++	args.structureOutput = limits;
++	args.structureOutputSize = sizeof(limits);
++	IOReturn query = client->externalMethod(13, &args, NULL, NULL, NULL);
++	IOLog("KEBAB DRIVER TEST: original IOSurface selector 13 status=0x%x out=%u; built-in limits ABI is not applied\n",
++	    query, (unsigned)args.structureOutputSize);
+ 	bzero(&args, sizeof(args));
+-	IOReturn invalid = client->externalMethod(selector, &args, NULL, NULL, NULL);
+-	passed &= invalid == (surface ? kIOReturnNoSpace : kIOReturnBadArgument);
++	IOReturn invalid = client->externalMethod(13, &args, NULL, NULL, NULL);
+ 	IOReturn closed = client->clientClose();
+-	IOReturn afterClose = client->externalMethod(selector, &args, NULL, NULL, NULL);
+-	passed &= closed == kIOReturnSuccess && afterClose == kIOReturnNoDevice;
++	IOReturn afterClose = client->externalMethod(13, &args, NULL, NULL, NULL);
++	bool passed = invalid != kIOReturnSuccess &&
++	    closed == kIOReturnSuccess && afterClose == kIOReturnNoDevice;
+ 	client->release();
+ 	service->release();
+-	IOLog("KEBAB DRIVER TEST: %s factory/query/bad-output/close %s (0x%x/0x%x/0x%x)\n",
+-	    name, passed ? "PASS" : "FAIL", status, invalid, afterClose);
++	IOLog("KEBAB DRIVER TEST: IOCoreSurfaceRoot name/open/bad-output/close %s (0x%x/0x%x/0x%x)\n",
++	    passed ? "PASS" : "FAIL", query, invalid, afterClose);
+ 	return passed;
+ }
+ 
++static bool
++kebab_original_display_selftest(void)
++{
++	IOService *service = kebab_wait_service(
++	    IOService::serviceMatching("IOMobileFramebuffer"), "IOMobileFramebuffer");
++	if (!service) {
++		return false;
++	}
++	IOLog("KEBAB DRIVER TEST: IOMobileFramebuffer published class=%s; built-in selector 8 is not applied\n",
++	    service->getMetaClass()->getClassName());
++	service->release();
++	return true;
++}
++
+ extern "C" void
+ kebab_driver_selftest(void)
+ {
+@@ -74,8 +90,8 @@
+ 	if (!PE_parse_boot_argn("kebab_driver_test", &enabled, sizeof(enabled)) || !enabled) {
+ 		return;
+ 	}
+-	bool surface = kebab_client_selftest("IOCoreSurfaceRoot", true);
+-	bool display = kebab_client_selftest("KebabAppleCLCD", false);
++	bool surface = kebab_original_surface_selftest();
++	bool display = kebab_original_display_selftest();
+ 	bool storage = kebab_blockstorage_selftest();
+ 	bool spmi = kebab_spmi_services_selftest();
+ 	bool geni = kebab_geni_services_selftest();
+--- a/iokit/Kernel/arm/KebabDriverManifest.h
++++ b/iokit/Kernel/arm/KebabDriverManifest.h
+@@ -14,8 +14,8 @@
+  X("rpmh", "KebabVrm", "RSC policy/readback; no IOPM") \
+  X("geni", "KebabGeniBus", "SE13/bitbang transport; boot C mappings") \
+  X("touch", "KebabTouch", "typed TCM state; C polling lifetime; no HID") \
+- X("display", "KebabAppleCLCD", "CPU framebuffer; no GPU/vsync qualification") \
+- X("surface", "KebabSurfaceRoot", "compatibility selectors; private ABI incomplete") \
++ X("display", "IOMobileFramebuffer", "original MobileFramebuffer match; CPU GOP present; no GPU qualification") \
++ X("surface", "IOSurfaceRoot", "original IOSurface kext class if published; registry name IOCoreSurfaceRoot; not ABI qualification") \
+  X("hid-transport", "KebabHIDTransport", "actual backend-ready transport; no synthetic input") \
+  X("hid-device", "KebabHIDDevice", "original IOHIDDevice subclass; physical reports only") \
+  X("hid-resource", "IOHIDResource", "original HIDFamily registry match; not input qualification") \

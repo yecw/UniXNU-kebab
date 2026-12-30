@@ -1,5 +1,11 @@
 # 仓库整理与规范差距
 
+## 2026-12-30 · 16K 入口
+
+[官方布局迁移计划](OFFICIAL-LAYOUT-MIGRATION.md) 与 [原版 IOSurface 计划](IOSURFACE-MIGRATION.md) 共用格式 2 的 [board.toml](../board.toml) 和 [8796 清单](../patches/xnu/series)。生产路径仍用 `scripts/make-kebab-adt.py`，独立 DTS 与生产 ADT 的等价性尚待验证。根目录的 15 个 gitlink 保留原提交。下表记录历史差距。
+
+## 历史整理记录
+
 2026-10-31，以实机验收 0460 为功能基线。本次整理不改变源补丁、配置、ABI、镜像或手机数据。
 
 后续 0463 的公开文件沿用此布局：源码补丁、可重跑测试和经审阅收据分别归位；
@@ -22,7 +28,7 @@
 | --- | --- |
 | `board.toml` | 仍为旧格式与早期 standalone 入口；需将真实 prelink/OS profile/组件输入迁入新格式，并从全新目录构建、上机复验 |
 | `porting.toml` / Porting record CI | 尚未建立完整结构化记录与已通过的官方工作流；本文和 JSON 收据不能冒充该检查 |
-| 板级 DTS / SoC 分层 | 当前仍有本机 ADT 生成与有序补丁路线；共享 SoC、设备 DTS 和组件边界迁移需单独验证 |
+| 板级 DTS / SoC 分层 | 生产路径仍是 `scripts/make-kebab-adt.py`。即使补入 `dts/kebab.dts`，在编译并与当前 ADT 对照前也不是生产生成器。共享 SoC、设备 DTS 和组件边界迁移需单独验证 |
 | `patches/xnu/series` | 当前回放器实际使用 `patches/xnu-8796-kebab/` 的文件名排序；不能改路径后不更新并验证生产构建入口 |
 | 驱动组件 | `drivers/` 有 CPU/控制台子模块，其他部分仍通过补丁内建；跨仓组件化及版本固定不等于当前已全部完成 |
 | 固定输入和复现 | 已有源码逐文件回放、构建及实机收据；完整 SDK/KDK/供体/工具链和私有设备配置仍需独立准备，统一新环境构建入口未验收 |

@@ -1,0 +1,103 @@
+--- a/pexpert/arm/pe_fiq.c
++++ b/pexpert/arm/pe_fiq.c
+@@ -140,6 +140,81 @@
+  out[11]=s->initial_enable;out[12]=s->priority;out[13]=s->route_low;out[14]=s->route_high;out[15]=__atomic_load_n(&kebab_display_irq_attempted,__ATOMIC_ACQUIRE);
+  if(!coherent && out[0]==1)out[0]=2; /* Transient snapshot, not a hardware fault. */
+ }
++
++/* GPU bring-up SPI attach used by the pipa/Adreno650 board probe (INTID332 /
++ * SPI300). Reference: UniXNU ArmCpu.cpp armcpu_spi_attach. This in-tree GIC
++ * path has no ArmCpu handler table, so a fixed slot table is dispatched from
++ * sleh_irq before the generic fallback. Handler runs in IRQ context. */
++#define KEBAB_PIPA_SPI_SLOTS 4
++static struct {
++    uint32_t intid;
++    void (*handler)(void *);
++    void *context;
++} kebab_pipa_spi[KEBAB_PIPA_SPI_SLOTS];
++static uint32_t kebab_pipa_spi_used;
++static uint32_t kebab_pipa_gpu_irq_dispatches;
++
++static uint64_t kebab_pipa_gicd_read64(uint32_t off) { return *(volatile uint64_t *)(gicd_base + off); }
++static void kebab_pipa_gicd_write64(uint32_t off, uint64_t value) { *(volatile uint64_t *)(gicd_base + off) = value; }
++static uint8_t kebab_pipa_gicd_read8(uint32_t off) { return *(volatile uint8_t *)(gicd_base + off); }
++static void kebab_pipa_gicd_write8(uint32_t off, uint8_t value) { *(volatile uint8_t *)(gicd_base + off) = value; }
++
++int armcpu_spi_attach(uint32_t intid, bool edge, void (*handler)(void *), void *context,
++    uint32_t *readback, uint64_t *router)
++{
++    if(!gicd_base || !handler || intid < 32 || intid >= 1020)return 22;
++    const uint32_t used=__atomic_load_n(&kebab_pipa_spi_used,__ATOMIC_ACQUIRE);
++    if(used>=KEBAB_PIPA_SPI_SLOTS)return 12;
++    for(uint32_t i=0;i<used;i++)if(kebab_pipa_spi[i].intid==intid)return 16;
++    const uint32_t interrupts=((_gic_read32(gicd_base+4)&31u)+1u)*32u;
++    if(intid>=interrupts)return 22;
++    const uint32_t word=(intid/32u)*4u, bit=1u<<(intid%32u);
++    _gic_write32(gicd_base+0x180u+word,bit);
++    bool clear=false;
++    for(unsigned n=0;n<1000000;n++){
++        if(!(_gic_read32(gicd_base)&(1u<<31))){clear=true;break;}
++        __asm__ volatile("dsb sy":::"memory");
++    }
++    if(!clear)return 60;
++    _gic_write32(gicd_base+0x80u+word,_gic_read32(gicd_base+0x80u+word)|bit);
++    kebab_pipa_gicd_write8(0x400u+intid,0xa0u);
++    const uint32_t cfg=0xc00u+(intid/16u)*4u, shift=(intid%16u)*2u+1u;
++    _gic_write32(gicd_base+cfg,(_gic_read32(gicd_base+cfg)&~(1u<<shift))|((edge?1u:0u)<<shift));
++    const uint64_t mpidr=__builtin_arm_rsr64("MPIDR_EL1");
++    const uint64_t route=(mpidr&0xffffffULL)|(mpidr&0xff00000000ULL);
++    kebab_pipa_gicd_write64(0x6000u+8u*intid,route);
++    const uint32_t slot=used;
++    kebab_pipa_spi[slot].handler=handler;
++    kebab_pipa_spi[slot].context=context;
++    __atomic_store_n(&kebab_pipa_spi[slot].intid,intid,__ATOMIC_RELEASE);
++    __atomic_store_n(&kebab_pipa_spi_used,used+1,__ATOMIC_RELEASE);
++    __asm__ volatile("dsb sy":::"memory");
++    _gic_write32(gicd_base+0x100u+word,bit);
++    if(readback)*readback=((_gic_read32(gicd_base+0x80u+word)&bit)?1u:0u)|
++        ((_gic_read32(gicd_base+0x100u+word)&bit)?2u:0u)|
++        (((_gic_read32(gicd_base+cfg)>>shift)&1u)<<2)|
++        ((uint32_t)kebab_pipa_gicd_read8(0x400u+intid)<<8);
++    if(router)*router=kebab_pipa_gicd_read64(0x6000u+8u*intid);
++    kprintf("KEBAB PIPA GPU IRQ: attach intid=%u edge=%u readback=%08x router=%llx slots=%u\n",
++        intid,edge?1u:0u,readback?*readback:0u,(unsigned long long)(router?*router:0ull),used+1);
++    return 0;
++}
++
++bool kebab_pipa_gpu_irq_dispatch(uint32_t intid);
++bool
++kebab_pipa_gpu_irq_dispatch(uint32_t intid)
++{
++    const uint32_t used=__atomic_load_n(&kebab_pipa_spi_used,__ATOMIC_ACQUIRE);
++    for(uint32_t i=0;i<used;i++){
++        if(__atomic_load_n(&kebab_pipa_spi[i].intid,__ATOMIC_ACQUIRE)!=intid)continue;
++        void (*handler)(void *)=kebab_pipa_spi[i].handler;
++        void *context=kebab_pipa_spi[i].context;
++        __atomic_add_fetch(&kebab_pipa_gpu_irq_dispatches,1,__ATOMIC_RELAXED);
++        if(handler)handler(context);
++        return true;
++    }
++    return false;
++}
+ #endif
+ 
+ 
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -2011,6 +2011,7 @@
+ extern int kebab_irq_trace;
+ extern bool kebab_display_irq_dispatch(uint32_t intid);
+ extern int kebab_gpu_gmu_irq_dispatch(uint32_t intid);
++extern bool kebab_pipa_gpu_irq_dispatch(uint32_t intid);
+ /* One cache line per PE avoids a contended global counter on every IRQ.
+  * Only that PE writes; normal startup observes with acquire loads. */
+ static struct {
+@@ -2090,6 +2091,8 @@
+ 			/* Owned display status acknowledged before architectural EOI. */
+ 		} else if (kebab_gpu_gmu_irq_dispatch(intid)) {
+ 			/* Owned GMU source handled/masked before original architectural EOI. */
++		} else if (kebab_pipa_gpu_irq_dispatch(intid)) {
++			/* Pipa/Adreno650 GPU SPI source handled before original architectural EOI. */
+ 		} else if (cdp->interrupt_handler) {
+ 			cdp->interrupt_handler(cdp->interrupt_target,
+ 			    cdp->interrupt_refCon,

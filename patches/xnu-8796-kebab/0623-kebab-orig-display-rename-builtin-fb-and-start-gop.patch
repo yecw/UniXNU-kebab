@@ -1,0 +1,455 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -1,13 +1,13 @@
+ /*
+- * Built-in IOMobileFramebuffer for KEBAB: the ABL's continuous-splash
++ * Built-in KebabMobileFramebuffer for KEBAB: the ABL's continuous-splash
+  * framebuffer (1080x2400 a8r8g8b8 in RAM, the panel scans it out by
+  * itself) as the main display, driven by CoreAnimation's CPU renderer.
+  *
+- * IOMobileFramebuffer.framework (iOS 16.7) counts /arm-io children with
++ * KebabMobileFramebuffer.framework (iOS 16.7) counts /arm-io children with
+  * device_type "display-subsystem", waits for that many services matching
+- * IOServiceMatching("IOMobileFramebuffer"), opens each with type 0 and
++ * IOServiceMatching("KebabMobileFramebuffer"), opens each with type 0 and
+  * reads canvas-width/canvas-height from the service's provider. The class
+- * here (AppleCLCD, an IOMobileFramebuffer) is started directly by the
++ * here (KebabAppleCLCD, an KebabMobileFramebuffer) is started directly by the
+  * platform expert, which is also the provider it attaches to.
+  *
+  * Physical panel versus logical display
+@@ -52,7 +52,7 @@
+  * the real IRQ mailbox; repeated polls produce no hardware notifications. The
+  * backend presents the latest queued frame with the
+  * CPU copy (the current backend), records its id as completed and wakes
+- * SwapWait waiters. A later DPU backend replaces AppleCLCD::present() and
++ * SwapWait waiters. A later DPU backend replaces KebabAppleCLCD::present() and
+  * the completion point; the user client ABI does not change.
+  *
+  * Vsync (notification type 5) sends (timestamp, timestamp, 0) as 32-bit
+@@ -211,16 +211,16 @@
+ #define KEBAB_FB_SWAP_WAIT_MAX_MS       1000    /* bounds a kernel wait */
+ 
+ 
+-class IOMobileFramebuffer : public IOService {
+-	OSDeclareDefaultStructors(IOMobileFramebuffer);
++class KebabMobileFramebuffer : public IOService {
++	OSDeclareDefaultStructors(KebabMobileFramebuffer);
+ };
+ 
+-OSDefineMetaClassAndStructors(IOMobileFramebuffer, IOService);
++OSDefineMetaClassAndStructors(KebabMobileFramebuffer, IOService);
+ 
+-class IOMobileFramebufferUserClient;
++class KebabMobileFramebufferUserClient;
+ 
+-class AppleCLCD : public IOMobileFramebuffer {
+-	OSDeclareDefaultStructors(AppleCLCD);
++class KebabAppleCLCD : public KebabMobileFramebuffer {
++	OSDeclareDefaultStructors(KebabAppleCLCD);
+ 
+ 	IOWorkLoop         *fWorkLoop;
+ 	IOTimerEventSource *fVsync;
+@@ -277,21 +277,21 @@
+ 	bool available();
+ 	/* Used only while fLock is already held (not a recursive lock). */
+ 	bool availableLocked() const { return !fStopping; }
+-	bool addClient(IOMobileFramebufferUserClient *client);
+-	void removeClient(IOMobileFramebufferUserClient *client);
++	bool addClient(KebabMobileFramebufferUserClient *client);
++	void removeClient(KebabMobileFramebufferUserClient *client);
+ 	void swap(const uint8_t *rec);
+ 	void present(const uint8_t *rec, uint32_t swapID);
+ 	void blank();
+ 	IOReturn requestPower(bool off);
+ };
+ 
+-OSDefineMetaClassAndStructors(AppleCLCD, IOMobileFramebuffer);
++OSDefineMetaClassAndStructors(KebabAppleCLCD, KebabMobileFramebuffer);
+ 
+-class IOMobileFramebufferUserClient : public IOUserClient {
+-	OSDeclareDefaultStructors(IOMobileFramebufferUserClient);
++class KebabMobileFramebufferUserClient : public IOUserClient {
++	OSDeclareDefaultStructors(KebabMobileFramebufferUserClient);
+ 
+ public:
+-	AppleCLCD          *fFB;
++	KebabAppleCLCD          *fFB;
+ 	task_t              fTask;
+ 	mach_port_t         fPort;
+ 	io_user_reference_t fFunc[KEBAB_FB_NOTIFY_TYPES];
+@@ -315,12 +315,12 @@
+ 	void notify(uint32_t type, const uint64_t *values, uint32_t count);
+ };
+ 
+-OSDefineMetaClassAndStructors(IOMobileFramebufferUserClient, IOUserClient);
++OSDefineMetaClassAndStructors(KebabMobileFramebufferUserClient, IOUserClient);
+ 
+ bool
+-AppleCLCD::init(OSDictionary *properties)
++KebabAppleCLCD::init(OSDictionary *properties)
+ {
+-	if (!IOMobileFramebuffer::init(properties)) {
++	if (!KebabMobileFramebuffer::init(properties)) {
+ 		return false;
+ 	}
+ 	fWorkLoop = NULL;
+@@ -339,19 +339,19 @@
+ /* The work-loop gate excludes a timer already in flight. No provider/client
+  * lock is held while waiting for it, and waiters keep their state until free. */
+ void
+-AppleCLCD::stopEvents()
++KebabAppleCLCD::stopEvents()
+ {
+ 	if (fWorkLoop != NULL) {
+-		fWorkLoop->runAction(&AppleCLCD::stopEventsAction, this);
++		fWorkLoop->runAction(&KebabAppleCLCD::stopEventsAction, this);
+ 	} else {
+ 		stopEventsAction(this, NULL, NULL, NULL, NULL);
+ 	}
+ }
+ 
+ IOReturn
+-AppleCLCD::stopEventsAction(OSObject *owner, void *, void *, void *, void *)
++KebabAppleCLCD::stopEventsAction(OSObject *owner, void *, void *, void *, void *)
+ {
+-	AppleCLCD *fb = static_cast<AppleCLCD *>(owner);
++	KebabAppleCLCD *fb = static_cast<KebabAppleCLCD *>(owner);
+ 	if (fb->fLock != NULL) {
+ 		IOLockLock(fb->fLock);
+ 	}
+@@ -372,7 +372,7 @@
+ }
+ 
+ void
+-AppleCLCD::releaseResources()
++KebabAppleCLCD::releaseResources()
+ {
+ 	stopEvents();
+ 	OSSafeReleaseNULL(fVsync);
+@@ -397,21 +397,21 @@
+ }
+ 
+ void
+-AppleCLCD::stop(IOService *provider)
++KebabAppleCLCD::stop(IOService *provider)
+ {
+ 	stopEvents();
+-	IOMobileFramebuffer::stop(provider);
++	KebabMobileFramebuffer::stop(provider);
+ }
+ 
+ void
+-AppleCLCD::free()
++KebabAppleCLCD::free()
+ {
+ 	releaseResources();
+-	IOMobileFramebuffer::free();
++	KebabMobileFramebuffer::free();
+ }
+ 
+ bool
+-AppleCLCD::start(IOService *provider)
++KebabAppleCLCD::start(IOService *provider)
+ {
+ 	PE_Video video;
+ 	int native = 0;
+@@ -479,7 +479,7 @@
+ 		IOLog("KEBAB FB: setup failed\n");
+ 		goto fail;
+ 	}
+-	fVsync = IOTimerEventSource::timerEventSource(this, &AppleCLCD::vsyncFired);
++	fVsync = IOTimerEventSource::timerEventSource(this, &KebabAppleCLCD::vsyncFired);
+ 	if (fVsync == NULL || fWorkLoop->addEventSource(fVsync) != kIOReturnSuccess) {
+ 		IOLog("KEBAB FB: no vsync timer\n");
+ 		goto fail;
+@@ -489,26 +489,26 @@
+ 	fVsync->setTimeoutUS(KEBAB_FB_VSYNC_US);
+ 	(void)kebab_display_irq_start(); /* Real IRQ observation; software presentation unchanged. */
+ 
+-	setProperty(kIOUserClientClassKey, "IOMobileFramebufferUserClient");
++	setProperty(kIOUserClientClassKey, "KebabMobileFramebufferUserClient");
+ 	setProperty("external", false);
+ 	setProperty("DisplayPipePlaneBaseAlignment", 64ULL, 32);
+     kebab_native_backlight_bind(this); /* Real framebuffer entry; match only after DCS qualification. */
+ 	registerService();
+-	IOLog("KEBAB FB: AppleCLCD %ux%u stride %u at 0x%llx, default surface %u, "
++	IOLog("KEBAB FB: KebabAppleCLCD %ux%u stride %u at 0x%llx, default surface %u, "
+ 	    "presented as %ux%u (panel origin %d,%d)\n",
+ 	    fWidth, fHeight, fRowBytes, fPhys, fSurface->id, fLogicalW, fLogicalH, fOffX, fOffY);
+ 	return true;
+ 
+ fail:
+ 	releaseResources();
+-	IOMobileFramebuffer::stop(provider);
++	KebabMobileFramebuffer::stop(provider);
+ 	return false;
+ }
+ 
+ void
+-AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
++KebabAppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+ {
+-	AppleCLCD *fb = (AppleCLCD *)owner;
++	KebabAppleCLCD *fb = (KebabAppleCLCD *)owner;
+     uint32_t irq[16];kebab_display_irq_snapshot(irq);
+     uint64_t now=mach_absolute_time(),max_age;nanoseconds_to_absolutetime(100000000,&max_age);
+     uint64_t events=(uint64_t)irq[4]|((uint64_t)irq[5]<<32),last_irq=(uint64_t)irq[6]|((uint64_t)irq[7]<<32);
+@@ -535,8 +535,8 @@
+ 		return;
+ 	}
+ 	for (unsigned int i = 0; i < fb->fClients->getCount(); i++) {
+-		IOMobileFramebufferUserClient *client =
+-		    (IOMobileFramebufferUserClient *)fb->fClients->getObject(i);
++		KebabMobileFramebufferUserClient *client =
++		    (KebabMobileFramebufferUserClient *)fb->fClients->getObject(i);
+ 		client->notify(KEBAB_FB_NOTIFY_VSYNC, values, 6);
+ 	}
+ 	if (!fb->fPowerOff && fb->fPendingValid) {
+@@ -578,16 +578,16 @@
+  * complete the already accepted transaction before blanking; dropping its ID
+  * strands the original SwapWait/CA lifecycle. New concurrent swaps stay queued. */
+ IOReturn
+-AppleCLCD::requestPower(bool off)
++KebabAppleCLCD::requestPower(bool off)
+ {
+-    return fWorkLoop->runAction(&AppleCLCD::powerChangeAction, this,
++    return fWorkLoop->runAction(&KebabAppleCLCD::powerChangeAction, this,
+         (void *)(uintptr_t)off);
+ }
+ 
+ IOReturn
+-AppleCLCD::powerChangeAction(OSObject *owner, void *request, void *, void *, void *)
++KebabAppleCLCD::powerChangeAction(OSObject *owner, void *request, void *, void *, void *)
+ {
+-    AppleCLCD *fb = static_cast<AppleCLCD *>(owner);
++    KebabAppleCLCD *fb = static_cast<KebabAppleCLCD *>(owner);
+     bool off = (uintptr_t)request != 0;
+     uint8_t pending[KEBAB_FB_SWAP_REC_SIZE];
+     uint32_t id = 0;
+@@ -642,7 +642,7 @@
+ }
+ 
+ bool
+-AppleCLCD::available()
++KebabAppleCLCD::available()
+ {
+ 	if (fLock == NULL) {
+ 		return false;
+@@ -654,7 +654,7 @@
+ }
+ 
+ bool
+-AppleCLCD::addClient(IOMobileFramebufferUserClient *client)
++KebabAppleCLCD::addClient(KebabMobileFramebufferUserClient *client)
+ {
+ 	IOLockLock(fLock);
+ 	bool added = !fStopping && fClients->setObject(client);
+@@ -663,7 +663,7 @@
+ }
+ 
+ void
+-AppleCLCD::removeClient(IOMobileFramebufferUserClient *client)
++KebabAppleCLCD::removeClient(KebabMobileFramebufferUserClient *client)
+ {
+ 	IOLockLock(fLock);
+ 	if (fClients != NULL) {
+@@ -676,7 +676,7 @@
+ }
+ 
+ void
+-AppleCLCD::blank()
++KebabAppleCLCD::blank()
+ {
+     if (panic_active()) return;
+ 	memset((void *)fPixels, 0, (size_t)fRowBytes * fHeight);
+@@ -698,7 +698,7 @@
+  * flip backend will make present() a register write and this ABI stays.
+  */
+ void
+-AppleCLCD::swap(const uint8_t *rec)
++KebabAppleCLCD::swap(const uint8_t *rec)
+ {
+ 	uint32_t id = get32(rec, 0x50);
+ 
+@@ -773,7 +773,7 @@
+ 
+ /* Copy each enabled layer's surface into the panel memory (CPU backend). */
+ void
+-AppleCLCD::present(const uint8_t *rec, uint32_t swapID)
++KebabAppleCLCD::present(const uint8_t *rec, uint32_t swapID)
+ {
+ 	uint32_t mask = get32(rec, 0x104);
+ 	uint32_t displayed[KEBAB_FB_LAYERS] = { 0, 0, 0, 0 };
+@@ -869,14 +869,14 @@
+ extern "C" void
+ kebab_framebuffer_report(void)
+ {
+-    OSDictionary *matching = IOService::serviceMatching("AppleCLCD");
++    OSDictionary *matching = IOService::serviceMatching("KebabAppleCLCD");
+     OSIterator *iterator = matching ? IOService::getMatchingServices(matching) : NULL;
+     OSSafeReleaseNULL(matching);
+     IOService *service = iterator ? OSDynamicCast(IOService, iterator->getNextObject()) : NULL;
+-    AppleCLCD *fb = OSDynamicCast(AppleCLCD, service);
++    KebabAppleCLCD *fb = OSDynamicCast(KebabAppleCLCD, service);
+     if (fb && fb->fLock) {
+         uint64_t queued, presented;uint32_t begun, completed, pending;
+-        bool power, have;AppleCLCD::FrameTrace first, last;
++        bool power, have;KebabAppleCLCD::FrameTrace first, last;
+         IOLockLock(fb->fLock);
+         queued = fb->fTraceQueued;presented = fb->fTracePresented;
+         begun = fb->fSwapID;completed = fb->fCompletedID;pending = fb->fPendingValid;
+@@ -885,7 +885,7 @@
+         IOLog("KEBAB FRAME: queued=%llu presented=%llu begun=%u completed=%u pending=%u power-off=%u have-frame=%u; CPU-copy counters, no panel scanout proof\n",
+             queued, presented, begun, completed, pending, power, have);
+         for (unsigned i = 0; i < 2; ++i) {
+-            AppleCLCD::FrameTrace &t = i ? last : first;
++            KebabAppleCLCD::FrameTrace &t = i ? last : first;
+             IOLog("KEBAB FRAME: %s id=%u mask=0x%x selected=%u found=%u missing=%u self=%u rejected=%u copied-bytes=%llu\n",
+                 i ? "last" : "first", t.id, t.mask, t.selected, t.found, t.missing, t.self, t.rejected, t.bytes);
+             IOLog("KEBAB FRAME: %s surfaces=%u,%u,%u,%u formats=%x,%x,%x,%x\n", i ? "last" : "first",
+@@ -1393,7 +1393,7 @@
+ }
+ 
+ bool
+-IOMobileFramebufferUserClient::initWithTask(task_t owningTask, void *securityID, UInt32 type)
++KebabMobileFramebufferUserClient::initWithTask(task_t owningTask, void *securityID, UInt32 type)
+ {
+ 	if (!IOUserClient::initWithTask(owningTask, securityID, type)) {
+ 		return false;
+@@ -1410,9 +1410,9 @@
+ }
+ 
+ bool
+-IOMobileFramebufferUserClient::start(IOService *provider)
++KebabMobileFramebufferUserClient::start(IOService *provider)
+ {
+-	fFB = OSDynamicCast(AppleCLCD, provider);
++	fFB = OSDynamicCast(KebabAppleCLCD, provider);
+ 	if (fFB == NULL || !IOUserClient::start(provider)) {
+ 		return false;
+ 	}
+@@ -1425,7 +1425,7 @@
+ }
+ 
+ void
+-IOMobileFramebufferUserClient::closeConnection()
++KebabMobileFramebufferUserClient::closeConnection()
+ {
+ 	if (fCallLock == NULL) {
+ 		return;
+@@ -1450,14 +1450,14 @@
+ }
+ 
+ void
+-IOMobileFramebufferUserClient::stop(IOService *provider)
++KebabMobileFramebufferUserClient::stop(IOService *provider)
+ {
+ 	closeConnection();
+ 	IOUserClient::stop(provider);
+ }
+ 
+ void
+-IOMobileFramebufferUserClient::free()
++KebabMobileFramebufferUserClient::free()
+ {
+ 	closeConnection();
+ 	if (fCallLock != NULL) {
+@@ -1468,7 +1468,7 @@
+ }
+ 
+ IOReturn
+-IOMobileFramebufferUserClient::clientClose(void)
++KebabMobileFramebufferUserClient::clientClose(void)
+ {
+ 	closeConnection();
+ 	terminate();
+@@ -1476,7 +1476,7 @@
+ }
+ 
+ IOReturn
+-IOMobileFramebufferUserClient::registerNotificationPort(mach_port_t port, __unused UInt32 type,
++KebabMobileFramebufferUserClient::registerNotificationPort(mach_port_t port, __unused UInt32 type,
+     __unused io_user_reference_t refCon)
+ {
+ 	KebabUserClientCall call(fCallLock);
+@@ -1496,7 +1496,7 @@
+ 
+ /* Called with the framebuffer lock held. */
+ void
+-IOMobileFramebufferUserClient::notify(uint32_t type, const uint64_t *values, uint32_t count)
++KebabMobileFramebufferUserClient::notify(uint32_t type, const uint64_t *values, uint32_t count)
+ {
+ 	OSAsyncReference64 ref;
+ 
+@@ -1535,7 +1535,7 @@
+ /* Call shapes belong to each connection: MobileGestalt's successful call must
+  * not hide a different caller's first request or ABI validation failure. */
+ void
+-IOMobileFramebufferUserClient::logCall(uint32_t selector,
++KebabMobileFramebufferUserClient::logCall(uint32_t selector,
+     IOExternalMethodArguments *args, IOReturn result)
+ {
+ 	if (selector >= 128) {
+@@ -1580,7 +1580,7 @@
+ }
+ 
+ IOReturn
+-IOMobileFramebufferUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *args,
++KebabMobileFramebufferUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *args,
+     __unused IOExternalMethodDispatch *dispatch, __unused OSObject *target,
+     __unused void *reference)
+ {
+@@ -1843,7 +1843,7 @@
+         kebab_console_muted = 0;
+     }
+ 
+-	AppleCLCD *fb = new AppleCLCD;
++	KebabAppleCLCD *fb = new KebabAppleCLCD;
+ 
+ 	if (fb == NULL) {
+ 		return -1;
+--- a/iokit/Kernel/arm/KebabPlatformExpert.cpp
++++ b/iokit/Kernel/arm/KebabPlatformExpert.cpp
+@@ -11,8 +11,8 @@
+ 
+ /* Started directly from processTopLevel: no /arm-io nub publishes the
+  * display node, and the driver only needs a provider to attach to. */
+-class AppleCLCD;
+-extern "C" int kebab_display_start(IOService *provider);
++extern "C" void start_kebab_gop_display(void);
++
+ extern "C" int kebab_scaler_start(IOService *provider);
+ #include <kern/debug.h>
+ #include <pexpert/pexpert.h>
+@@ -209,7 +209,7 @@
+ 	/* Bring the panel up so IOMobileFramebuffer.framework finds it. */
+ 	/* Register the real CPU copy service before the compositor starts. */
+ 	if (!kebab_scaler_start(this)) IOLog("KEBAB SCALER: CPU service start failed\n");
+-	kebab_display_start(this);
++	start_kebab_gop_display();
+ }
+ 
+ /* Software identity comes from the measured root ADT. Board-compatible
+--- a/iokit/Kernel/arm/KebabDriverManifest.h
++++ b/iokit/Kernel/arm/KebabDriverManifest.h
+@@ -14,7 +14,7 @@
+  X("rpmh", "KebabVrm", "RSC policy/readback; no IOPM") \
+  X("geni", "KebabGeniBus", "SE13/bitbang transport; boot C mappings") \
+  X("touch", "KebabTouch", "typed TCM state; C polling lifetime; no HID") \
+- X("display", "AppleCLCD", "CPU framebuffer; no GPU/vsync qualification") \
++ X("display", "KebabAppleCLCD", "CPU framebuffer; no GPU/vsync qualification") \
+  X("surface", "KebabSurfaceRoot", "compatibility selectors; private ABI incomplete") \
+  X("hid-transport", "KebabHIDTransport", "actual backend-ready transport; no synthetic input") \
+  X("hid-device", "KebabHIDDevice", "original IOHIDDevice subclass; physical reports only") \
+--- a/iokit/Kernel/arm/KebabDriverSelfTest.cpp
++++ b/iokit/Kernel/arm/KebabDriverSelfTest.cpp
+@@ -75,7 +75,7 @@
+ 		return;
+ 	}
+ 	bool surface = kebab_client_selftest("IOCoreSurfaceRoot", true);
+-	bool display = kebab_client_selftest("AppleCLCD", false);
++	bool display = kebab_client_selftest("KebabAppleCLCD", false);
+ 	bool storage = kebab_blockstorage_selftest();
+ 	bool spmi = kebab_spmi_services_selftest();
+ 	bool geni = kebab_geni_services_selftest();

@@ -1,0 +1,43 @@
+--- a/osfmk/kern/debug.c
++++ b/osfmk/kern/debug.c
+@@ -1721,6 +1721,27 @@
+ 	}
+ }
+ 
++#if defined(KEBAB)
++/* TEMPORARY diagnostic: expose the in-memory paniclog over the USB panic pump. */
++void
++kebab_paniclog_dump(void)
++{
++	if (!debug_buf_base || !debug_buf_ptr || debug_buf_ptr <= debug_buf_base) {
++		printf("KEBAB PANICLOG empty size=%u\n", debug_buf_size);
++		return;
++	}
++	unsigned long len = (unsigned long)(debug_buf_ptr - debug_buf_base);
++	printf("KEBAB PANICLOG BEGIN len=%lu size=%u\n", len, debug_buf_size);
++	for (unsigned long off = 0; off < len; ) {
++		unsigned long chunk = len - off;
++		if (chunk > 512) chunk = 512;
++		printf("%.*s", (int)chunk, debug_buf_base + off);
++		off += chunk;
++	}
++	printf("\nKEBAB PANICLOG END\n");
++}
++#endif
++
+ #if defined (__x86_64__)
+ struct pasc {
+ 	unsigned a: 7;
+--- a/bsd/dev/kebab_usb.c
++++ b/bsd/dev/kebab_usb.c
+@@ -3225,6 +3225,10 @@
+ 				    "console not running");
+ 			}
+ 			printf("KEBAB PANIC: USB command loop ready (FASTBOOT/REBOOT/FWLOG?)\n");
++			{
++				extern void kebab_paniclog_dump(void);
++				kebab_paniclog_dump();
++			}
+ 		}
+ 		if (ud.running && ud_enter(&irq)) {
+ 			if (ud_rx_enter()) {

@@ -1,0 +1,26 @@
+--- a/bsd/dev/kebab_keys.c
++++ b/bsd/dev/kebab_keys.c
+@@ -637,12 +637,20 @@
+     if (power) os_atomic_store(&kk_boot_power_seen, 1u, release);
+     os_atomic_store(&kk_boot_keys_ready, 1u, release);
+ 	kk.polling = true;
+-	/* Preserve raw diagnostic policy, but do not advertise all HID keys
+-	 * when their input configuration has not actually been confirmed. */
+-	if (hid_config_status == 0 && up_ok && down_ok)
++	/* HID publication vs per-key withhold (0139): volume pins that are not
++	 * an enabled input with pull-up stay withheld via kebab_keys_enable.
++	 * Power is PON KPDPWR, not GPIO7. Requiring down_ok for the whole HID
++	 * backend (0317) left role=1 ENOTSUP whenever GPIO7 pull was wrong, so
++	 * backboardd could not see power for wake (live KB2000: pull=0x04;
++	 * qualified 0479/0480: pull=0x00). Publish when config was readable and
++	 * at least volume-up is confirmed; withheld volume-down stays quiet.
++	 * Gated PMIC GPIO pull write remains BRING-UP-STATE.md:8870 (not here). */
++	if (hid_config_status == 0 && up_ok)
+ 		kebab_hid_backend_ready(KEBAB_HID_KEYS, kk.poll_ms * 1000u, 0);
+ 	else
+ 		kebab_hid_backend_error(KEBAB_HID_KEYS, ENOTSUP);
++	if (hid_config_status == 0 && up_ok && !down_ok)
++		printf("KEBAB KEYS: HID ready with volume-down withheld; power/volume-up live\n");
+ 	printf("KEBAB KEYS: node publication deferred until devfs is ready\n");
+ 	printf("KEBAB KEYS: polling every %u ms%s\n", kk.poll_ms,
+ 	    kk.verbose ? ", raw changes shown" : "");

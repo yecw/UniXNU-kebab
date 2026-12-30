@@ -1,0 +1,40 @@
+--- a/bsd/dev/kebab_usb.c
++++ b/bsd/dev/kebab_usb.c
+@@ -327,6 +327,8 @@
+ #define UD_ZAP_STAGE 69u
+ #define UD_ZAP_AUTH 70u
+ #define UD_ZAP_EXIT 71u
++#define UD_PIPA_GPU 72u
++#define UD_GPU_DUMP 73u
+ #include <kern/kebab_low_dma.h>
+ static void
+ kebab_low_dma_measure_prepare(void)
+@@ -365,6 +367,8 @@
+ extern void kebab_gpu_smmu_observe(void);
+ extern void kebab_gpu_cc_prepare(void);
+ extern void kebab_gpu_power_prepare(void);
++extern void native_gpu_probe(void) __attribute__((weak_import));
++extern void native_gpu_dump_rows(void) __attribute__((weak_import));
+ extern int kebab_gpu_pas_query(void);
+ extern void kebab_dma_pool_prepare(void);
+ extern void kebab_display_dsi_probe(void);
+@@ -1578,6 +1582,8 @@
+     if(received==8 && !memcmp(buf,"ZAPEXIT\n",8))return UD_ZAP_EXIT;
+ /* END FUTURE_GMU_COMMAND_DECODE */
+     if(received==8 && !memcmp(buf,"GPUSMMU\n",8))return UD_GPU_SMMU_OBSERVE;
++    if(received==8 && !memcmp(buf,"PIPAGPU\n",8))return UD_PIPA_GPU;
++    if(received==8 && !memcmp(buf,"GPUDUMP\n",8))return UD_GPU_DUMP;
+     if(received!=9)return 0;
+     if(!memcmp(buf,"DCLKTEST\n",9))return UD_DISPLAY_CLOCK_TEST;
+     if(!memcmp(buf,"DSIPROBE\n",9))return UD_DISPLAY_DSI_PROBE;
+@@ -2039,6 +2045,10 @@
+ 	} else if (command == UD_GPU_RENDER) {
+ 		kebab_a650_gpu_render_hold_prepare();
+ /* END A650_GPURENDER_DISPATCH */
++	} else if (command == UD_PIPA_GPU) {
++		if (native_gpu_probe) native_gpu_probe();
++	} else if (command == UD_GPU_DUMP) {
++		if (native_gpu_dump_rows) native_gpu_dump_rows();
+ 	} else if (command == UD_ZAP_EXIT) {
+ 		int result=kebab_secure_exit_prepare();
+ 		printf("KEBAB ZAPEXIT: end; worker=%d; separate hardware completion receipt\n",result);

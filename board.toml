@@ -1,31 +1,63 @@
-# Board description of the OnePlus 8T (kebab, SM8250), read by the unixnu build driver.
-#
-# First milestone: get `unixnu build kernel` to produce kernel.macho for kebab.
-# The [firmware] and [payload] sections are present but not yet validated; the
-# firmware we actually flash is built from our own Mu-Silicium tree.
+schema_version = 2
 
+# 16 KiB with Darwin 22. See docs/16K-P31-20261227.md.
 [board]
 name = "kebab"
 soc = "SM8250"
 soc_source = "sm8250"
+# 20H392
+os_profile = "ios-16.7.16-20H392"
 description = "OnePlus 8T"
-kit = "sheng"        # builders hardcode kits/sheng; package/ is mapped there
+kit = "kebab"
 
-# Donor IPSW: identical to the sheng port.  The kernel is built from Apple's XNU
-# source and prelinked against this kernelcache, so the donor only has to match
-# the XNU version and prelink ABI - it is not a device we emulate.
-[ipsw]
-url = "https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77006/1158E502-D76D-4226-AA06-ED5E30CD1111/iPhone10,3,iPhone10,6_16.7.16_20H392_Restore.ipsw"
-product = "iPhone10,3"
-version = "16.7.16"
-build = "20H392"
-device_class = "d22ap"
-chip_id = 0x8015
-board_id = 6
-fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
+# The base ARM64 profile defaults to 4 KiB. The KEBAB machine config
+# selects __ARM_16K_PG__ and links at 0xfffffe0006004000.
+[arch]
+page_size = 16384
 
-# Pins are optional; the components of this IPSW are pinned by the
-# BuildManifest digest at fetch time.
+[components]
+include = ["XnuPrelink", "DarwinBoot"]
+
+# The build driver copies device scripts last. Its fixed baseline script
+# name resolves to build-xnu-16k-kebab.sh for this device.
+[kernel]
+defconfig = "kebab_defconfig"
+config_fragments = ["arch:configs/common.config", "soc:configs/sm8250.config"]
+# The 8796 series already includes the board and Xcode patches. Do not
+# stack the 10063 arch or SoC series on top of this list.
+patch_series = ["device:patches/xnu/series"]
+# XNU 8796 builds KebabCPU, KebabPlatformExpert and pthread in-tree.
+archives = ["build-gpu-pipa-16k.py", "build-gop-legacy-display-16k.py"]
+
+# Use the 20H392 emitter with relocation profiles. Its output still needs
+# the reference watchdog mapping before the storage ABI audit.
+[os_overrides."ios-16.7.16-20H392".kernel.prelink]
+tool = "kits/XnuPrelink/emit_prelink.py"
+kernel = "build/xnu/kernel.macho"
+kernelcache_sha256 = "2ec297bac95bcba01046fd0148e97e7e5885c05a6c18827f39f534ba375c1221"
+slide = "-0x1effcdc8000"
+early_security_init = "com.apple.driver.AppleMobileFileIntegrity=0xfffffff005703c54"
+roots = [
+  "com.apple.filesystems.apfs",
+  "com.apple.driver.AppleMobileFileIntegrity",
+  "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+  "com.apple.driver.AppleARMWatchdogTimer",
+  "com.apple.security.sandbox",
+  "com.apple.driver.FairPlayIOKit",
+  "com.apple.IOTextEncryptionFamily",
+  "com.apple.iokit.IOHIDFamily",
+  "com.apple.iokit.IOHIDEventDriver",
+  # Original display-stack migration: original IOSurface root plus the
+  # Metal/IOAccelerator discovery family. Built-in surface classes are renamed
+  # by 0621/0622; 0625 stops publishing the leftover KebabSurfaceRoot.
+  "com.apple.iokit.IOSurface",
+  "com.apple.iokit.IOGPUFamily",
+  # Original display stack: IOMobileGraphicsFamily supplies the unchanged
+  # IOMobileFramebufferLegacy lifecycle bound by GopFramebuffer's NativeLegacyDisplay.
+  "com.apple.iokit.IOMobileGraphicsFamily",
+]
+# XnuPrelink defaults to 4096 for static prelink. Match [arch].page_size.
+extra_args = ["--page-size", "16384", "--relocation-profile", "scripts/data/fairplay-relocation-profile-20H392.json"]
 
 # GPT entry "userdata" on LU0 of this device (measured from UEFI):
 #   first=313312, last=0x3A847FF, logical block size 4096
@@ -37,25 +69,6 @@ windows = [
   { name = "OS", component = "OS" },
   { name = "SystemOS", component = "Cryptex1,SystemOS" },
 ]
-
-[kernel]
-defconfig = "kebab_defconfig"
-# Route A builds a standalone 16 KiB kernel.
-script = "scripts/build-xnu-16k-kebab.sh"
-machine_config = "KEBAB"
-# The unixnu driver probes this record to decide whether the bootstrap pass ran.
-records = "build/xnu/ios-obj/DEVELOPMENT_ARM64_KEBAB/osfmk/DEVELOPMENT/startup.o.json"
-archives = [
-  "build-corecrypto-14.py",
-  "build-corecrypto-14.py --namespace",
-  "build-arm-driver.py ArmDTPlatform",
-  "build-arm-driver.py ArmCpu",
-  "build-kebab-stubs.py",
-]
-
-# Values below match the donor kernelcache pinned above, so they are carried
-# over from the sheng port unchanged.  Re-check them if the IPSW ever changes.
-# Route A (standalone 16 KiB kernel): no prelink, so no [kernel.prelink].
 
 [firmware]
 config = "kebab"
@@ -77,6 +90,9 @@ packages = [
 # Apple device tree for the kebab board. The hardware values come from this
 # device's own firmware: MADT (GICv3 0x17A00000 / 0x17A60000), MemoryMapLib
 # (DRAM base 0x80000000), and the UFS host controller measured at 0x01D84000.
+# dts/kebab.dts records the same board values for the official layout, but it
+# is not the production generator. Keep this format-1 tool until DTS compile
+# and ADT comparison are qualified. See docs/OFFICIAL-LAYOUT-MIGRATION.md.
 [payload.adt]
 tool = "scripts/make-kebab-adt.py"
 # Our unit is the 8 GiB SKU: DRAM is [0x80000000,0xBBB00000) + [0xC0000000,0x180000000)

@@ -1,0 +1,18 @@
+--- a/iokit/Kernel/arm/KebabSurface.cpp
++++ b/iokit/Kernel/arm/KebabSurface.cpp
+@@ -486,10 +486,13 @@
+ 	if (!kebab_surface_init_lock()) {
+ 		return false;
+ 	}
+-	setName("IOCoreSurfaceRoot");
++	/* Migration step: the original IOSurface kext now provides the IOCoreSurfaceRoot
++	 * service/user client that userland opens; keep the built-in service under a
++	 * distinct name so it cannot shadow the original one. */
++	setName("KebabSurfaceRoot");
+ 	setProperty(kIOUserClientClassKey, "KebabSurfaceRootUserClient");
+ 	registerService();
+-	IOLog("KEBAB SURF: KebabSurfaceRoot registered (service IOCoreSurfaceRoot)\n");
++	IOLog("KEBAB SURF: KebabSurfaceRoot registered (built-in service KebabSurfaceRoot)\n");
+ 	return true;
+ }
+ 

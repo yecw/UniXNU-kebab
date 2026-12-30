@@ -4,6 +4,14 @@
 
 ## 实际构建路线
 
+### 16 KiB 格式 2 合并入口
+
+以 [board.toml](../board.toml)、[有序清单](../patches/xnu/series) 和 [移植记录](../porting.toml) 为准。使用配有 `ios-16.7.16-20H392` profile 的 UniXNU 主树，详见 [P3](16K-FORMAT2-20261227.md)。保留本仓 15 个子模块的固定提交，使用 `kits/XnuPrelink`，无需切回旧的本地预链接目录。构建前核对 [私有输入](../proprietary-files.txt)。P33 的 `package/gpu-pipa/GpuFirmwareA650.c` 含固件字节，仅在本机使用，不纳入版本管理。
+
+按 [IOSurface 回放步骤](IOSURFACE-MIGRATION.md) 核对 486 项补丁，包含 P33 的三卷前置补丁、临时诊断 `0699` 和 `0625`–`0627`。内核通过 `unixnu defconfig kebab_defconfig` 和 `unixnu build kernel --kernelcache` 构建。先将 `UNIXNU_KERNELCACHE` 设为同一份 20H392 供体的绝对路径，GOP 与预链接共用该输入。静态预链接通过 `extra_args` 显式指定 `--page-size 16384`。离线时以 `--local-module` 指定与锁文件一致的本地源及 `soc:sm8250`。产物仍需单独完成 watchdog 映射、存储核对和设备验收。请勿据此写入分区。
+
+### 原设备仓历史流程
+
 当前验收路线使用 Apple OSS XNU 8796.141.3，16 KiB 页，板级 `KEBAB`，DEVELOPMENT ARM64；共同补丁按 `patches/xnu-8796-kebab/*.patch` 文件名排序，再应用四个 `patches/hosts/macos-dxb-13.5/*.patch` 主机补丁。0485源码的5,281 项源码清单不覆盖外部 Xcode、SDK、KDK、供体二进制和私有设备输入。
 
 Mac 全量构建使用固定主机环境与 prepared-source 流程；prelink 使用固定 20H392 kernelcache、原版组件身份与各次 ABI 资格。Windows 端载荷打包、ADT 变换、策略数据适配、回读及刷机门控另有独立步骤。历史环境与命令保留在 [BUILD-BASELINE-20261029.md](BUILD-BASELINE-20261029.md) 和 [FIRMWARE.md](FIRMWARE.md)，不能直接把旧版本号或旧卷号用于当前设备。

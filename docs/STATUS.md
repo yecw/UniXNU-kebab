@@ -1,3 +1,11 @@
+## 2026-12-30 · 16K 设备仓迁移
+
+[官方布局](OFFICIAL-LAYOUT-MIGRATION.md) 与 [IOSurface](IOSURFACE-MIGRATION.md) 合并到同一份 8796 清单。独立 DTS 尚未接管生产 ADT。本轮只做离线验证，未在设备上验证原版表面、背光、Metal 或桌面加速。下文保留历史实机记录。
+
+离线使用 UniXNU `0ae5817064e6` 和本地 20H392 profile。按 `03c0719` 回放 486 项输入，编译了 33 个 A650 对象并链接 GOP 显示库。固定的 XnuPrelink 静态模式默认使用 4096，设备配置显式传入 16384 后，五个合并段的起始地址、文件偏移及大小均满足 16 KiB 对齐。预链接清单包含 IOSurface、IOGPUFamily 和 IOMobileGraphicsFamily。
+
+DarwinBoot 主机解析通过。按 P3.1 在另一个输出副本执行 watchdog 映射，存储 ABI 核对通过 10 个绑定和 22 个桥接槽位。预链接报告仍未确认完整指令重定位、整体 ABI、可加载性或运行状态。保留本仓分区几何与启动参数，P33 的三卷补丁和卷标识仅经离线回放，未核对设备上的实际卷。
+
 ## 0609 A650_FIRST_RENDER=PASS — 2026-11-05
 
 Actual609 PAS INIT/MEM_SETUP/AUTH returned0/0, independently qualified by3 identicalCAP45 and frozen memory/17ranges/136pairs/260pages/CP parents. One legal CP_SET_SECURE_MODE(0) completed with its dedicatedGPU fence3; HYP protection and raw secure-mode register remain UNKNOWN. Original605424-word drawing unchanged: two32x32 RGBA8 targets in disjoint views of one64KiBBO, pitch256. Hardware RPTR/shadow248→460, Fence3→4, freshCCU timestamps; every pixel/channel and every padding/guard byte matched. Draw35668us. Three identicalCAP38 f98548e9ce9ccf784c96086e8e810a1f5d1dba1af19bb970f483da135949e7ed. Independent scalar verifier and corrupt-pixel/guard rejection passed.605A5FAIL and608prePAS16 refusal preserved.

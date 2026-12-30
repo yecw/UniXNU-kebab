@@ -1,0 +1,146 @@
+--- a/iokit/Kernel/arm/KebabSoftwareScaler.cpp
++++ b/iokit/Kernel/arm/KebabSoftwareScaler.cpp
+@@ -15,17 +15,17 @@
+ #include "KebabScalerCore.h"
+ extern "C" int kebab_scaler_start(IOService *provider);
+ 
+-class AppleM2ScalerCSCDriver : public IOService {
+-    OSDeclareDefaultStructors(AppleM2ScalerCSCDriver);
++class KebabM2ScalerService : public IOService {
++    OSDeclareDefaultStructors(KebabM2ScalerService);
+ };
+-OSDefineMetaClassAndStructors(AppleM2ScalerCSCDriver,IOService);
+-class KebabSoftwareScaler : public AppleM2ScalerCSCDriver {
++OSDefineMetaClassAndStructors(KebabM2ScalerService,IOService);
++class KebabSoftwareScaler : public KebabM2ScalerService {
+     OSDeclareDefaultStructors(KebabSoftwareScaler);
+ public:
+     bool start(IOService *) APPLE_KEXT_OVERRIDE;
+     IOReturn newUserClient(task_t,void *,UInt32,OSDictionary *,IOUserClient **) APPLE_KEXT_OVERRIDE;
+ };
+-OSDefineMetaClassAndStructors(KebabSoftwareScaler,AppleM2ScalerCSCDriver);
++OSDefineMetaClassAndStructors(KebabSoftwareScaler,KebabM2ScalerService);
+ 
+ static bool
+ ksc_authorized(task_t task)
+@@ -38,8 +38,8 @@
+     return !memcmp(actual,uuid,sizeof(uuid));
+ }
+ 
+-class IOSurfaceAcceleratorClient : public IOUserClient {
+-    OSDeclareDefaultStructors(IOSurfaceAcceleratorClient);
++class KebabScalerClient : public IOUserClient {
++    OSDeclareDefaultStructors(KebabScalerClient);
+     IOLock *fLock;
+     task_t fTask;
+     mach_port_t fPort;
+@@ -55,17 +55,17 @@
+     IOReturn registerNotificationPort(mach_port_t,UInt32,io_user_reference_t) APPLE_KEXT_OVERRIDE;
+     IOReturn externalMethod(uint32_t,IOExternalMethodArguments *,IOExternalMethodDispatch *,OSObject *,void *) APPLE_KEXT_OVERRIDE;
+ };
+-OSDefineMetaClassAndStructors(IOSurfaceAcceleratorClient,IOUserClient);
++OSDefineMetaClassAndStructors(KebabScalerClient,IOUserClient);
+ 
+ bool
+ KebabSoftwareScaler::start(IOService *provider)
+ {
+-    if(!AppleM2ScalerCSCDriver::start(provider))return false;
++    if(!KebabM2ScalerService::start(provider))return false;
+     setName("KebabSoftwareScaler");
+     setProperty("KebabBackend","CPU BGRA8/w40a linear components, SDR GOP; iOS16 IOSurfaceAccelerator ABI");
+     setProperty("KebabHardwareAccelerated",kOSBooleanFalse);
+     OSDictionary *caps=OSDictionary::withCapacity(12);
+-    if(!caps){AppleM2ScalerCSCDriver::stop(provider);return false;}
++    if(!caps){KebabM2ScalerService::stop(provider);return false;}
+     const char *names[]={"MinSourceWidth","MinSourceHeight","MinDestWidth","MinDestHeight",
+         "MaxSourceWidth","MaxSourceHeight","MaxDestWidth","MaxDestHeight"};
+     bool valid=true;
+@@ -76,7 +76,7 @@
+     }
+     if(valid)valid=setProperty("IOSurfaceAcceleratorCapabilitiesDict",caps);
+     caps->release();
+-    if(!valid){AppleM2ScalerCSCDriver::stop(provider);return false;}
++    if(!valid){KebabM2ScalerService::stop(provider);return false;}
+     IOLog("KEBAB SCALER: CPU BGRA8/w40a copy/scale registered, no GPU/compressed/HDR display capability\n");
+     registerService();return true;
+ }
+@@ -86,31 +86,31 @@
+     if(!out)return kIOReturnBadArgument;*out=NULL;
+     if(type || isInactive())return kIOReturnUnsupported;
+     if(!ksc_authorized(task))return kIOReturnNotPermitted;
+-    IOSurfaceAcceleratorClient *c=new IOSurfaceAcceleratorClient;
++    KebabScalerClient *c=new KebabScalerClient;
+     if(!c)return kIOReturnNoMemory;
+     if(!c->initWithTask(task,security,type) || !c->attach(this)){c->release();return kIOReturnError;}
+     if(!c->start(this)){c->detach(this);c->release();return kIOReturnError;}
+     *out=c;IOLog("KEBAB SCALER: original backboardd CPU client opened\n");return kIOReturnSuccess;
+ }
+ bool
+-IOSurfaceAcceleratorClient::initWithTask(task_t task,void *security,UInt32 type)
++KebabScalerClient::initWithTask(task_t task,void *security,UInt32 type)
+ {
+     if(!IOUserClient::initWithTask(task,security,type))return false;
+     fTask=task;fPort=MACH_PORT_NULL;fClosed=false;fCompleted=0;fLock=IOLockAlloc();return fLock!=NULL;
+ }
+ void
+-IOSurfaceAcceleratorClient::closeConnection()
++KebabScalerClient::closeConnection()
+ {
+     if(!fLock)return;
+     KebabUserClientCall call(fLock);
+     if(fClosed)return;fClosed=true;
+     if(fPort!=MACH_PORT_NULL){releaseNotificationPort(fPort);fPort=MACH_PORT_NULL;}
+ }
+-IOReturn IOSurfaceAcceleratorClient::clientClose(){closeConnection();terminate();return kIOReturnSuccess;}
+-void IOSurfaceAcceleratorClient::stop(IOService *p){closeConnection();IOUserClient::stop(p);}
+-void IOSurfaceAcceleratorClient::free(){closeConnection();if(fLock){IOLockFree(fLock);fLock=NULL;}IOUserClient::free();}
++IOReturn KebabScalerClient::clientClose(){closeConnection();terminate();return kIOReturnSuccess;}
++void KebabScalerClient::stop(IOService *p){closeConnection();IOUserClient::stop(p);}
++void KebabScalerClient::free(){closeConnection();if(fLock){IOLockFree(fLock);fLock=NULL;}IOUserClient::free();}
+ IOReturn
+-IOSurfaceAcceleratorClient::registerNotificationPort(mach_port_t port,UInt32 type,io_user_reference_t refcon)
++KebabScalerClient::registerNotificationPort(mach_port_t port,UInt32 type,io_user_reference_t refcon)
+ {
+     KebabUserClientCall call(fLock);
+     if(fClosed || isInactive())return kIOReturnNoDevice;
+@@ -146,7 +146,7 @@
+         role,minimum[0],minimum[1],minimum[2],minimum[3],maximum[0],maximum[1],maximum[2],maximum[3],low_bits);
+ }
+ IOReturn
+-IOSurfaceAcceleratorClient::transform(const uint8_t *q,size_t size)
++KebabScalerClient::transform(const uint8_t *q,size_t size)
+ {
+     if(size!=KSC_REQUEST_BYTES)return kIOReturnBadArgument;
+     KebabSurface *s=kebab_surface_copy(ksc_u32(q)),*d=kebab_surface_copy(ksc_u32(q+4));
+@@ -193,7 +193,7 @@
+     OSSafeReleaseNULL(dm);OSSafeReleaseNULL(sm);OSSafeReleaseNULL(d);OSSafeReleaseNULL(s);return ret;
+ }
+ IOReturn
+-IOSurfaceAcceleratorClient::externalMethod(uint32_t selector,IOExternalMethodArguments *a,
++KebabScalerClient::externalMethod(uint32_t selector,IOExternalMethodArguments *a,
+     IOExternalMethodDispatch *,OSObject *,void *)
+ {
+     KebabUserClientCall call(fLock);
+--- a/iokit/Kernel/arm/KebabPlatformExpert.cpp
++++ b/iokit/Kernel/arm/KebabPlatformExpert.cpp
+@@ -13,7 +13,6 @@
+  * display node, and the driver only needs a provider to attach to. */
+ extern "C" void start_kebab_gop_display(void);
+ 
+-extern "C" int kebab_scaler_start(IOService *provider);
+ #include <kern/debug.h>
+ #include <pexpert/pexpert.h>
+ #include <libkern/c++/OSMetaClass.h>
+@@ -206,9 +205,9 @@
+ 	}
+ 	createNubs(this, IODTFindMatchingEntries(root, kIODTExclusive, excludeList()));
+ 
+-	/* Bring the panel up so IOMobileFramebuffer.framework finds it. */
+-	/* Register the real CPU copy service before the compositor starts. */
+-	if (!kebab_scaler_start(this)) IOLog("KEBAB SCALER: CPU service start failed\n");
++	/* Original display stack: original IOMobileGraphicsFamily + AppleM2ScalerCSCDriver
++	 * provide the display and scaler services; built-in KebabSoftwareScaler classes are
++	 * renamed (KebabM2ScalerService/KebabScalerClient) and not started here. */
+ 	start_kebab_gop_display();
+ }
+ 

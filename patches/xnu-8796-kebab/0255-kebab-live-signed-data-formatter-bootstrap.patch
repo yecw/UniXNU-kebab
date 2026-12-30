@@ -235,7 +235,7 @@
 +{
 + if(!system||!data)return EINVAL;
 + int error=kebab_lookup_uuid("DADD93F8-DBBF-4B17-A1DF-0F11E64172F7",system);
-+ if(!error)error=kebab_lookup_uuid("4C56203C-CFE8-4DFF-BF8E-BB48D852C936",data);
++ if(!error)error=kebab_lookup_uuid("E7D9AF94-7CD6-42D5-8097-4718357DE323",data);
 + if(!error&&(system->backing_id!=data->backing_id||
 +     (system->major_number==data->major_number&&system->minor_number==data->minor_number)))error=EINVAL;
 + return error;
@@ -385,7 +385,7 @@
 + if(error)return error;
 + if(vnode_vtype(node)!=VBLK||vnode_specrdev(node)!=makedev(data.major_number,data.minor_number))error=EAUTH;
 + vnode_put(node);
-+ if(!error)printf("KEBAB DATA FORMAT: target UUID4C56203C-CFE8-4DFF-BF8E-BB48D852C936 %s dev=%u/%u backing=%llx; System/Preboot distinct, System RO\n",
++ if(!error)printf("KEBAB DATA FORMAT: target UUIDE7D9AF94-7CD6-42D5-8097-4718357DE323 %s dev=%u/%u backing=%llx; System/Preboot distinct, System RO\n",
 +     KDF_DEVICE,data.major_number,data.minor_number,(unsigned long long)data.backing_id);
 + return error;
 +}

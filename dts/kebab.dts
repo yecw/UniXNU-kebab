@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Board hardware values taken from scripts/make-kebab-adt.py.
+// This file is not the production ADT generator. board.toml still uses
+// payload.adt.tool = "scripts/make-kebab-adt.py".
+//
+// The pinned SoC tree dts/sm8250.dtsi is a Linux DTSI and needs kernel
+// dt-bindings. It is not included here. Do not treat a successful dtc
+// compile of this standalone file as ADT equivalence.
+
+/dts-v1/;
+
+/ {
+	model = "OnePlus 8T";
+	compatible = "oneplus,kebab", "qcom,sm8250", "qcom,kona";
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	// DRAM base from kebab MemoryMapLib. Size is a payload-time input
+	// (board.toml dram_size); this node records the documented 12 GiB SKU span
+	// starting at 0x80000000 without claiming a qualified memory map.
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x1 0xfbb00000>;
+	};
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu0: cpu@0 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x000>;
+			clock-frequency = <19200000>;
+		};
+		cpu1: cpu@100 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x100>;
+			clock-frequency = <19200000>;
+		};
+		cpu2: cpu@200 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x200>;
+			clock-frequency = <19200000>;
+		};
+		cpu3: cpu@300 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x300>;
+			clock-frequency = <19200000>;
+		};
+		cpu4: cpu@400 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a77";
+			reg = <0x400>;
+			clock-frequency = <19200000>;
+		};
+		cpu5: cpu@500 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a77";
+			reg = <0x500>;
+			clock-frequency = <19200000>;
+		};
+		cpu6: cpu@600 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a77";
+			reg = <0x600>;
+			clock-frequency = <19200000>;
+		};
+		cpu7: cpu@700 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a77";
+			reg = <0x700>;
+			clock-frequency = <19200000>;
+		};
+	};
+
+	psci {
+		compatible = "arm,psci-1.0";
+		method = "smc";
+	};
+
+	soc {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		// MADT GICv3: distributor 0x17A00000/0x10000, redistributor
+		// 0x17A60000/0x100000, stride 0x20000. APSS window 0x17000000.
+		interrupt-controller@17a00000 {
+			compatible = "arm,gic-v3";
+			interrupt-controller;
+			#interrupt-cells = <3>;
+			reg = <0x0 0x17a00000 0x0 0x10000>,
+			      <0x0 0x17a60000 0x0 0x100000>;
+		};
+
+		ufs@1d84000 {
+			compatible = "qcom,sm8250-ufshc", "qcom,kona-ufshc";
+			reg = <0x0 0x01d84000 0x0 0x30000>;
+			unixnu,adt-name = "kebab-ufs";
+		};
+
+		spmi@c440000 {
+			compatible = "qcom,spmi-pmic-arb";
+			reg = <0x0 0x0c440000 0x0 0x1100>,
+			      <0x0 0x0e600000 0x0 0x100000>,
+			      <0x0 0x0c40a000 0x0 0x26000>,
+			      <0x0 0x0c600000 0x0 0x2000000>;
+			unixnu,adt-name = "kebab-spmi";
+		};
+
+		geni-i2c@a94000 {
+			compatible = "qcom,i2c-geni";
+			reg = <0x0 0x00a94000 0x0 0x4000>,
+			      <0x0 0x00ac0000 0x0 0x2000>,
+			      <0x0 0x0f500000 0x0 0x40000>;
+			unixnu,adt-name = "kebab-geni13";
+		};
+	};
+};

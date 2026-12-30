@@ -11,6 +11,8 @@
 | [STATUS.md](STATUS.md) | 最新实机基线、候选边界与当前阻塞 |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 实际开发/构建/验证与发布约定 |
 | [REPOSITORY-LAYOUT.md](REPOSITORY-LAYOUT.md) | 文件整理、现存入口与上游格式 2 差距 |
+| [OFFICIAL-LAYOUT-MIGRATION.md](OFFICIAL-LAYOUT-MIGRATION.md) | 16K 设备仓官方布局迁移计划及待核对项 |
+| [IOSURFACE-MIGRATION.md](IOSURFACE-MIGRATION.md) | 原版 IOSurface 补丁和主机回放 |
 | [PLATFORM-BASELINE-20261029.md](PLATFORM-BASELINE-20261029.md) | 补充公开的硬件 nonce/APFS/SMP/内存历史证据 |
 
 ## 密钥、存储与原版启动任务

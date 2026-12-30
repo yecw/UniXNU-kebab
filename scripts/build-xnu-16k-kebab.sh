@@ -31,40 +31,95 @@ KERNEL=$OBJ/mach.development.kebab.unstripped
 # The UniXNU archive builders look up compile records under the baseline name.
 mkdir -p build/xnu/ios-obj
 ln -sfn DEVELOPMENT_ARM64_KEBAB build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837
-PATCHES=patches/xnu-8796-kebab
-COMPAT=scripts/xnu-16k-compat
-
 # --- source and the ordered board series -----------------------------------
 if [ ! -d refer/xnu/.git ]; then
   echo 'refer/xnu is missing; run "unixnu fetch" first' >&2
   exit 1
 fi
-if [ ! -d .cache/xnu-work/.git ]; then
-  git clone --shared refer/xnu .cache/xnu-work
-elif ! git -C .cache/xnu-work cat-file -e "$XNU_COMMIT^{commit}" 2>/dev/null; then
-  # A tree shared with another OS profile may predate this source tag.
-  rm -rf .cache/xnu-work
-  git clone --shared refer/xnu .cache/xnu-work
+if [ "$(git -C refer/xnu rev-parse HEAD)" != "$XNU_COMMIT" ]; then
+  echo 'error: unexpected XNU reference revision' >&2
+  exit 1
 fi
-# The identity of the applied source: every board patch and every build-compat patch.
-PATCH_ID=$( { cat "$PATCHES"/*.patch "$COMPAT"/*.patch; } | shasum -a 256 | cut -d' ' -f1)
-STAMP=.cache/xnu-work/.kebab-16k-$PATCH_ID
-# A local tree (--local-module refer:xnu) can be the same source content under a
-# different commit object; fall back to its HEAD when the pinned hash is absent.
-BASE_COMMIT=$XNU_COMMIT
-if [ ! -d .cache/xnu-work/.git ] || ! git -C .cache/xnu-work cat-file -e "$XNU_COMMIT^{commit}" 2>/dev/null; then
-  BASE_COMMIT=$(git -C .cache/xnu-work rev-parse HEAD)
-  echo "build-xnu-16k-kebab.sh: $XNU_COMMIT not in the work tree; using $BASE_COMMIT" >&2
+
+# Format 2 has already run unixnu.patches.prepare. Only standalone builds
+# need the local replay and its separate input record.
+if [ -z "${UNIXNU_PATCH_LIST:-}" ]; then
+# Use UniXNU's series resolver in the assembled tree. For a standalone build
+# put the UniXNU scripts directory on PYTHONPATH (see docs/DEVELOPMENT.md).
+# Source preparation follows unixnu/patches.py (0ae58170). As in upstream
+# 73a793d2, the 8796 sources need no additional DriverKit header restoration.
+python3 -B - <<'PYTHON'
+import hashlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path('scripts').resolve()))
+from unixnu.config import load_toml
+from unixnu.patches import plan
+from unixnu.util import git, log, run
+
+tree = Path.cwd()
+device = (tree / 'patches/xnu').resolve().parents[1]
+ctx = SimpleNamespace(device=device, profile_roots={'device': device},
+                      board=load_toml(device / 'board.toml'), tree=tree, work=tree / '.cache')
+selected = plan(ctx, {})
+source = (tree / 'refer/xnu').resolve()
+revision = git(source, 'rev-parse', 'HEAD').strip()
+signature = {'source': str(source), 'commit': revision,
+             'patches': [{'path': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+                         for path in selected]}
+work = ctx.tree / '.cache/xnu-work'
+stamp = ctx.work / 'xnu-inputs.json'
+try:
+    previous = json.loads(stamp.read_text())
+except (FileNotFoundError, ValueError):
+    previous = None
+if previous != signature or not (work / '.git').is_dir():
+    log(f'kernel: prepare XNU {revision[:12]}')
+    stamp.unlink(missing_ok=True)
+    work.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='xnu-previous-', dir=work.parent) as directory:
+        previous = Path(directory) / 'source'
+        if work.exists() or work.is_symlink():
+            work.rename(previous)
+        try:
+            run(['git', 'clone', '--quiet', '--shared', '--no-checkout', source, work])
+            git(work, 'checkout', '--quiet', '--detach', revision)
+            for path in selected:
+                log(f'kernel: patch {path.name}')
+                git(work, 'apply', str(path))
+            # Unchanged source and restored headers retain their timestamps,
+            # so make can reuse the matching compiled objects.
+            for directory, folders, files in os.walk(work):
+                folders[:] = [name for name in folders if name != '.git']
+                for name in files:
+                    current = Path(directory) / name
+                    old = previous / current.relative_to(work)
+                    if current.is_symlink() or old.is_symlink() or not old.is_file():
+                        continue
+                    stat = old.stat()
+                    if current.stat().st_size == stat.st_size and current.read_bytes() == old.read_bytes():
+                        os.utime(current, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        except Exception:
+            if work.exists():
+                shutil.rmtree(work)
+            if previous.exists() or previous.is_symlink():
+                previous.rename(work)
+            raise
+    stamp.write_text(json.dumps(signature, indent=2) + '\n')
+patch_list = ctx.work / 'xnu-patches.list'
+patch_list.write_text(''.join(str(path) + '\n' for path in selected))
+PYTHON
+  PATCH_ID=$(shasum -a 256 .cache/xnu-inputs.json | cut -d' ' -f1)
+else
+  PATCH_ID=$(shasum -a 256 "$(dirname "$UNIXNU_PATCH_LIST")/xnu-inputs.json" | cut -d' ' -f1)
 fi
-if [ ! -f "$STAMP" ]; then
-  git -C .cache/xnu-work reset --hard --quiet "$BASE_COMMIT"
-  git -C .cache/xnu-work clean -fdq
-  for patch in "$ROOT/$PATCHES"/*.patch "$ROOT/$COMPAT"/*.patch; do
-    git -C .cache/xnu-work apply "$patch"
-  done
-  rm -f .cache/xnu-work/.kebab-16k-*
-  touch "$STAMP"
-fi
+
 
 # --- fakeroot: libplatform, libdispatch headers, Apple kernel headers ------
 export KERNEL_SDKROOT=$ROOT/.cache/fakeroot
@@ -141,6 +196,7 @@ if [ "${XNU_SOURCE_CORECRYPTO14:-0}" = 1 ]; then
 fi
 if [ "$BOOTSTRAP" = 0 ]; then
   KERNEL_EXTRA_ARCHIVES="-L$KERNEL_SDKROOT/usr/local/lib/kernel -lfirehose_kernel"
+  KERNEL_ARCHIVE_DEPENDENCIES=""
   ARCHIVES=""
   if [ "${XNU_SOURCE_CORECRYPTO14:-0}" = 1 ]; then
     CRYPTO_ARCHIVE=$ROOT/build/corecrypto-2023/libcorecrypto_kernel_noasm-namespaced.a
@@ -159,12 +215,31 @@ if [ "$BOOTSTRAP" = 0 ]; then
   fi
   # 0073-kebab-builtin-pthread vendors libpthread under bsd/pthread/kebab_libpthread;
   # linking the external Darwin 23 archive as well would duplicate _pthread_init.
-  # Weak kebab probe stubs and any board-selected extra link inputs.
+  # A650 GPU probe (pipa/Adreno650) from scripts/build-gpu-pipa-16k.py.
+  GPU_ARCHIVE=$ROOT/build/adreno740/libAdreno740.a
+  if [ "${XNU_PIPA_GPU:-1}" != 0 ] && [ -f "$GPU_ARCHIVE" ]; then
+    ARCHIVES="$ARCHIVES -Wl,-force_load,$GPU_ARCHIVE"
+    KERNEL_ARCHIVE_DEPENDENCIES="$KERNEL_ARCHIVE_DEPENDENCIES $GPU_ARCHIVE"
+  fi
+  # Original display stack: GopFramebuffer NativeLegacyDisplay bound to the
+  # prelinked 20H392 IOMobileFramebufferLegacy (build-gop-legacy-display-16k.py).
+  GOP_ARCHIVE=$ROOT/build/gop-legacy-display/libKebabLegacyDisplay.a
+  if [ "${XNU_KEBAB_GOP_DISPLAY:-1}" != 0 ] && [ -f "$GOP_ARCHIVE" ]; then
+    ARCHIVES="$ARCHIVES -Wl,-force_load,$GOP_ARCHIVE"
+    KERNEL_ARCHIVE_DEPENDENCIES="$KERNEL_ARCHIVE_DEPENDENCIES $GOP_ARCHIVE"
+  fi
+  # Board-selected extra link inputs.
   ARCHIVES="$ARCHIVES ${XNU_EXTRA_LD_ARCHIVES:-}"
   EXTRA_MAKE_ARGS+=("LD_KERNEL_ARCHIVES=$KERNEL_EXTRA_ARCHIVES$ARCHIVES")
+  if [ -n "$KERNEL_ARCHIVE_DEPENDENCIES" ]; then
+    EXTRA_MAKE_ARGS+=("XNU_EXTERNAL_KERNEL_ARCHIVES=$KERNEL_ARCHIVE_DEPENDENCIES")
+  fi
 fi
 
 # --- build ------------------------------------------------------------------
+# XNU's link target does not list external archives as dependencies. Remove the
+# previous linked kernel before make so an updated GPU archive is always linked.
+rm -f "$OBJ/mach.development.kebab" "$OBJ/mach.development.kebab.unstripped"
 # The DEVELOPMENT config of xnu-8796 links the UBSan minimal runtime, which the
 # Xcode 16 toolchain only ships as a dynamic dylib and xnu expects from the
 # matching KDK. This hold has no KDK 13.5, so build the bring-up kernel with

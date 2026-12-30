@@ -1,0 +1,16 @@
+# Copy to local.toml (ignored by Git) for machine-local source overrides.
+# Command-line flags (--local, --local-drivers, --local-kits, --local-module)
+# take precedence. Do not commit local.toml, unique chip IDs, or private paths.
+#
+# Format 2 also accepts per-source overrides:
+# [[source]]
+# kind = "soc"
+# name = "sm8250"
+# local = "../UniXNU-sm8250-common"
+#
+# Keep the published feeds.toml pin until a reviewed SoC commit exists.
+# This device already pins yecw/UniXNU-sm8250-common in socs/sm8250.
+
+[local]
+drivers = "~/Code/dev/drivers"
+kits = "~/Code/dev/kits"

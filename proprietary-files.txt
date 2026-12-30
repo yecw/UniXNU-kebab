@@ -1,0 +1,20 @@
+# Required private / firmware inputs for kebab (OnePlus 8T / SM8250).
+# Format follows UniXNU examples/device/proprietary-files.txt:
+#   relative path | source | SHA-256 | consumer
+# Original blobs stay out of Git. Place extracted files under .cache/firmware/.
+# Hashes below are already published in this repository's docs or source.
+
+# 20H392 donor kernelcache used by board.toml os_overrides prelink.
+# board.toml kernelcache_sha256; docs/16K-BRING-UP-20261203.md
+ipsw/kernelcache20H392.macho|owner-supplied 20H392 IPSW, not redistributed|2ec297bac95bcba01046fd0148e97e7e5885c05a6c18827f39f534ba375c1221|XnuPrelink
+
+# A650 firmware identities checked by the in-tree GPU path.
+# Lengths: docs/16K-P32-20261227.md. Digests: package/KebabA650GmuBacking.h,
+# package/KebabNativeA650Cp.h, package/KebabNativeA650ZapStage.h.
+a650/a650_gmu.bin|public reference recorded in docs/16K-P32-20261227.md; not in this repo|df79fa8482fcc7587bb239b9c9e2b24bce4729893b990fe3f82b30da8175b01c|Adreno650 GMU
+a650/a650_sqe.fw|linux-firmware 80b5ff6 qcom/a650_sqe.fw as recorded in docs/16K-P32-20261227.md|c863ceac3a823af215205d7803776bfdc68098c2c2a5d2fd05b4aa77cd336b4b|Adreno650 SQE
+a650/a650_zap.mdt|public reference recorded in docs/16K-P32-20261227.md; not in this repo|e2def9eb448466bdc345573d53112ecf1f22ca245eb8d2a2903ecda78e431b85|Adreno650 ZAP metadata
+a650/a650_zap.b02|public reference recorded in docs/16K-P32-20261227.md; not in this repo|a415e5452fa8f597670a6e51010e97bfabca7d20fbce8044caed64d9d5873113|Adreno650 ZAP load
+
+# Build-time unique chip ID is supplied by the owner environment.
+# board.toml payload.adt.unique_chip_id = "required"; never stored here.

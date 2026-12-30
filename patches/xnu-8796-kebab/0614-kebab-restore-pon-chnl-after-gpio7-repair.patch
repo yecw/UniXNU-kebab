@@ -1,0 +1,15 @@
+--- a/bsd/dev/kebab_spmi_keys.c
++++ b/bsd/dev/kebab_spmi_keys.c
+@@ -250,6 +250,11 @@
+ 		return -1;
+ 	}
+ 	printf("KEBAB KEYS: GPIO7 pull repair verified: readback 0x%02x\n",
+ 	    readback);
++	/* GPIO7 prepare_write left chnls on keys APID; Soft FASTBOOT needs the
++	 * PON channel again for SOFT_RB_SPARE. Restore the boot mapping.
++	 * 参考: kebab_spmi_pon.c:349-364（bus maps only the selected owned
++	 * channel）; 0177-kebab-pmic-clients.patch pon_prepare at init. */
++	kebab_spmi_pon_prepare();
+ 	return 0;
+ }
+ #endif /* KEBAB */

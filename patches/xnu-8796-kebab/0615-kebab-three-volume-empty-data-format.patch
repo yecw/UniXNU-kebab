@@ -1,0 +1,112 @@
+diff -ruN a/bsd/kern/kebab_apfs_tool_impl.h b/bsd/kern/kebab_apfs_tool_impl.h
+--- a/bsd/kern/kebab_apfs_tool_impl.h	2026-12-29 20:38:23
++++ b/bsd/kern/kebab_apfs_tool_impl.h	2026-12-29 20:38:23
+@@ -63,7 +63,7 @@
+ kat_format_arguments(user_addr_t base,user_addr_t *cursor,user64_addr_t argv[12])
+ {
+  int error=kdf_policy();if(error)return error;
+- static const char *const arguments[]={"-A","-E","-W","-R","d","-e","-v","Data","-w",KDF_DEVICE};
++ static const char *const arguments[]={"-E","-W","-R","d","-e","-v","Data","-w",KDF_DEVICE};
+  if(!cursor||*cursor<base||base>UINT64_MAX-4096)return EINVAL;
+  for(unsigned i=0;i<sizeof(arguments)/sizeof(*arguments);++i){
+   size_t bytes=strlen(arguments[i])+1;
+diff -ruN a/bsd/kern/kebab_data_target_impl.h b/bsd/kern/kebab_data_target_impl.h
+--- a/bsd/kern/kebab_data_target_impl.h	2026-12-29 20:38:23
++++ b/bsd/kern/kebab_data_target_impl.h	2026-12-29 20:45:12
+@@ -1,15 +1,19 @@
+-/* Add exactly one encrypted Data volume only to the pinned container with
+- * only original System and Preboot. Native lookup rejects any existing Data. */
+-#define KDF_DEVICE "/dev/disk1"
++/* Formatter target is the one original empty Data volume, never the container.
++ * The pinned container must hold exactly System, empty Data and Preboot. Device
++ * minors vary across boots, so the target is identified by UUID, disk1s2 and
++ * the /dev/disk1s2 block-device specrdev, not a hardcoded minor. After
++ * formatting changes its UUID this precondition intentionally stops reuse. */
++#define KDF_DEVICE "/dev/disk1s2"
+ static int
+ kdf_target_check(void)
+ {
+- struct kebab_volume_identity system,preboot,data;
+- int error=kebab_lookup_apfs_empty_data_target(&system,&preboot,&data);
++ struct kebab_volume_identity system,preboot,container,other,data;
++ int error=kebab_lookup_apfs_empty_data_target(&system,&preboot,&container);
++ if(!error)error=kebab_lookup_apfs_data(&other,&data);
+  if(error)return error;
+- if(data.backing_id!=system.backing_id||
+-     data.backing_id!=preboot.backing_id||data.major_number!=1||data.minor_number!=1||
+-     strcmp(data.bsd_name,"disk1")||!strcmp(data.bsd_name,system.bsd_name)||
++ if(memcmp(&system,&other,sizeof(system))||data.backing_id!=system.backing_id||
++     data.backing_id!=preboot.backing_id||data.major_number!=1||
++     strcmp(data.bsd_name,"disk1s2")||!strcmp(data.bsd_name,system.bsd_name)||
+      !strcmp(data.bsd_name,preboot.bsd_name)||!rootvnode||
+      !(vfs_flags(vnode_mount(rootvnode))&MNT_RDONLY))return EAUTH;
+  vnode_t device=vfs_devvp(vnode_mount(rootvnode));
+@@ -19,7 +23,8 @@
+  if(error)return error;
+  if(vnode_vtype(node)!=VBLK||vnode_specrdev(node)!=makedev(data.major_number,data.minor_number))error=EAUTH;
+  vnode_put(node);
+- if(!error)printf("KEBAB DATA FORMAT: add-Data container UUID0E25F331-6279-458A-9CFE-F39598DA17AA %s dev=%u/%u backing=%llx; exactly System/Preboot, no Data; System RO\n",
+-     KDF_DEVICE,data.major_number,data.minor_number,(unsigned long long)data.backing_id);
++ if(!error)printf("KEBAB DATA FORMAT: target UUIDE7B155BE-E375-482B-9412-B13DD369001E %s dev=%u/%u backing=%llx container=%s dev=%u/%u; exactly System/empty Data/Preboot, System RO\n",
++     KDF_DEVICE,data.major_number,data.minor_number,(unsigned long long)data.backing_id,
++     container.bsd_name,container.major_number,container.minor_number);
+  return error;
+ }
+diff -ruN a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
+--- a/bsd/kern/kern_exec.c	2026-12-29 20:38:23
++++ b/bsd/kern/kern_exec.c	2026-12-29 20:39:50
+@@ -7294,7 +7294,7 @@
+   int tool_error=kat_prepare(p,(user_addr_t)scratch_addr);
+   if(tool_error)panic("KEBAB APFS TOOL: profile/hash/console rejected %d",tool_error);
+   if(tool_mode==1)printf("KEBAB APFS TOOL: exec original newfs_apfs -h; all storage RO, no device argument\n");
+-  else printf("KEBAB DATA FORMAT: exec signed original newfs_apfs -A -E -W -R d -e -v Data -w /dev/disk1; verified container with System/Preboot only\n");
++  else printf("KEBAB DATA FORMAT: exec signed original newfs_apfs -E -W -R d -e -v Data -w /dev/disk1s2; fixed verified Data only\n");
+   tool_error=load_init_program_at_path(p,(user_addr_t)scratch_addr,KAT_PATH);
+   if(!tool_error)return;
+   panic("KEBAB APFS TOOL: original formatter exec failed %d",tool_error);
+diff -ruN a/iokit/Kernel/arm/KebabVolumeLookup.cpp b/iokit/Kernel/arm/KebabVolumeLookup.cpp
+--- a/iokit/Kernel/arm/KebabVolumeLookup.cpp	2026-12-29 20:38:23
++++ b/iokit/Kernel/arm/KebabVolumeLookup.cpp	2026-12-29 20:46:04
+@@ -85,18 +85,20 @@
+      (system->major_number == data->major_number && system->minor_number == data->minor_number))) error = EINVAL;
+  return error;
+ }
++/* Pinned original empty Data volume from host-layout.json. In-place formatting
++ * replaces this UUID, so a second run cannot reuse the modified volume. */
+ extern "C" int
+ kebab_lookup_apfs_data(struct kebab_volume_identity *system,struct kebab_volume_identity *data)
+ {
+  if(!system||!data)return EINVAL;
+  int error=kebab_lookup_uuid("DADD93F8-DBBF-4B17-A1DF-0F11E64172F7",system);
+- if(!error)error=kebab_lookup_uuid("E7D9AF94-7CD6-42D5-8097-4718357DE323",data);
++ if(!error)error=kebab_lookup_uuid("E7B155BE-E375-482B-9412-B13DD369001E",data);
+  if(!error&&(system->backing_id!=data->backing_id||
+      (system->major_number==data->major_number&&system->minor_number==data->minor_number)))error=EINVAL;
+  return error;
+ }
+-/* After failed original newfs removed old Data, allow only the one pinned
+- * container with precisely the surviving System and Preboot volumes. */
++/* In-place formatter target: the one pinned container with exactly the
++ * original System, empty Data and Preboot volumes; no fourth or encrypted Data. */
+ extern "C" int
+ kebab_lookup_apfs_empty_data_target(struct kebab_volume_identity *system,
+     struct kebab_volume_identity *preboot,struct kebab_volume_identity *container)
+@@ -117,14 +119,15 @@
+   if(strncmp(text,"disk1s",6))continue;
+   ++volumes;
+   bool known=(!strcmp(text,system->bsd_name)&&!strcmp(identity,"DADD93F8-DBBF-4B17-A1DF-0F11E64172F7"))||
+-      (!strcmp(text,preboot->bsd_name)&&!strcmp(identity,"EDAE6967-B3C6-497A-8C70-EFACEAA93F82"));
++      (!strcmp(text,preboot->bsd_name)&&!strcmp(identity,"EDAE6967-B3C6-497A-8C70-EFACEAA93F82"))||
++      (!strcmp(text,"disk1s2")&&!strcmp(identity,"E7B155BE-E375-482B-9412-B13DD369001E"));
+   if(!known||media->isInactive())bad=true;
+  }
+  if(!iterator->isValid())bad=true;iterator->release();
+- if(bad||volumes!=2)return EAUTH;
++ if(bad||volumes!=3)return EAUTH;
+  error=kebab_lookup_uuid("0E25F331-6279-458A-9CFE-F39598DA17AA",container);
+  if(!error&&(strcmp(container->bsd_name,"disk1")||container->backing_id!=system->backing_id||
+-     container->backing_id!=preboot->backing_id||container->major_number!=1||container->minor_number!=1))error=EAUTH;
++     container->backing_id!=preboot->backing_id))error=EAUTH;
+  return error;
+ }
+ extern "C" int
