@@ -22,3 +22,24 @@
 [submodule "socs/sm8250"]
 	path = socs/sm8250
 	url = https://github.com/yecw/UniXNU-sm8250-common.git
+[submodule "drivers/ArmDTPlatform"]
+	path = drivers/ArmDTPlatform
+	url = https://github.com/yecw/ArmDTPlatform.git
+[submodule "drivers/SoftwareAES"]
+	path = drivers/SoftwareAES
+	url = https://github.com/yecw/SoftwareAES.git
+[submodule "drivers/AppleKeyStoreState"]
+	path = drivers/AppleKeyStoreState
+	url = https://github.com/yecw/AppleKeyStoreState.git
+[submodule "drivers/ShengUfs"]
+	path = drivers/ShengUfs
+	url = https://github.com/yecw/ShengUfs.git
+[submodule "drivers/QcomDwc3"]
+	path = drivers/QcomDwc3
+	url = https://github.com/yecw/QcomDwc3.git
+[submodule "drivers/QcaBluetooth"]
+	path = drivers/QcaBluetooth
+	url = https://github.com/yecw/QcaBluetooth.git
+[submodule "drivers/QcomGeniSpi"]
+	path = drivers/QcomGeniSpi
+	url = https://github.com/yecw/QcomGeniSpi.git

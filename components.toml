@@ -21,11 +21,12 @@ outputs = ["build/armcpu/libArmCpu.a"]
 
 [[component]]
 id = "ArmDTPlatform"
+repository_id = 1517792255
 kind = "driver"
 function = "Device-tree platform expert"
 scope = "arm64"
-repository = "https://github.com/UniXNU/ArmDTPlatform.git"
-revision = "417ff95d6a6e8607ddea9309ec45c3bfd4a67c60"
+repository = "https://github.com/yecw/ArmDTPlatform.git"
+revision = "1428d78abf96c48c56ed2a20701bee27d88041a3"
 path = "drivers/ArmDTPlatform"
 hardware = ["ARM64"]
 os_abi = ["ipados-17.7.11-21H461"]
@@ -121,12 +122,12 @@ legacy_name = "NativeMetal"
 
 [[component]]
 id = "ShengUfs"
-repository_id = 1426850705
+repository_id = 1517791641
 kind = "driver"
 function = "SM8550 UFS transport and sheng persistent storage"
 scope = "board"
-repository = "https://github.com/UniXNU/ShengUfs.git"
-revision = "99d8bcd3e43dd24fc3c8437c67b5d4cc71ab94d0"
+repository = "https://github.com/yecw/ShengUfs.git"
+revision = "61f11f209445cce286d26d36a0eda805ea3d0806"
 path = "drivers/ShengUfs"
 hardware = ["SM8550 UFS controller"]
 os_abi = ["ipados-17.7.11-21H461"]
@@ -185,12 +186,12 @@ legacy_name = "NativeNovatekTouch"
 
 [[component]]
 id = "QcomGeniSpi"
-repository_id = 1426849026
+repository_id = 1517790907
 kind = "driver"
 function = "Qualcomm GENI SPI controller operations"
 scope = "controller"
-repository = "https://github.com/UniXNU/QcomGeniSpi.git"
-revision = "eac47baefe6a5d2368a70351e6ad1b6361bedbe2"
+repository = "https://github.com/yecw/QcomGeniSpi.git"
+revision = "965dacc30a06c58f553ebb50f03e9851465612ce"
 path = "drivers/QcomGeniSpi"
 hardware = ["Qualcomm GENI SPI"]
 os_abi = ["ipados-17.7.11-21H461"]
@@ -228,12 +229,12 @@ legacy_outputs = { "build/native-mobile-display/libNativeMobileDisplay.late.a" =
 
 [[component]]
 id = "SoftwareAES"
-repository_id = 1426848774
+repository_id = 1517792032
 kind = "driver"
 function = "Software AES-CBC through IOAESAccelerator"
 scope = "os"
-repository = "https://github.com/UniXNU/SoftwareAES.git"
-revision = "4a45326da5c2cd6fe6813d79ee43db20805628af"
+repository = "https://github.com/yecw/SoftwareAES.git"
+revision = "445fbb3eec87addf88c0797adb4c1edd33490b46"
 path = "drivers/SoftwareAES"
 hardware = ["XNU AES routines"]
 os_abi = ["ipados-17.7.11-21H461"]
@@ -250,12 +251,12 @@ legacy_outputs = { "build/native-aes/libNativeAES.a" = "build/software-aes/libSo
 
 [[component]]
 id = "AppleKeyStoreState"
-repository_id = 1426849312
+repository_id = 1517791851
 kind = "driver"
 function = "AppleKeyStore state and selector handling"
 scope = "os"
-repository = "https://github.com/UniXNU/AppleKeyStoreState.git"
-revision = "8c70daf814aafdf4a3d35e40dde0322655fd0a83"
+repository = "https://github.com/yecw/AppleKeyStoreState.git"
+revision = "d5da7d24b20a9a755148863266bc2de1cdd16340"
 path = "drivers/AppleKeyStoreState"
 hardware = ["AppleKeyStore ABI"]
 os_abi = ["ipados-17.7.11-21H461", "ipados-27.0.1-24A446"]
@@ -494,32 +495,32 @@ outputs = []
 
 [[component]]
 id = "QcaBluetooth"
-repository_id = 1447347374
+repository_id = 1517792591
 kind = "driver"
 function = "Qualcomm Bluetooth over GENI UART for Apple's native stack"
 scope = "controller"
-repository = "https://github.com/UniXNU/QcaBluetooth.git"
-revision = "22ff97f93416452335bb61badb14c762da653487"
+repository = "https://github.com/yecw/QcaBluetooth.git"
+revision = "e8d233b4df5fad1931c4b848bf90b07f869c0f64"
 path = "drivers/QcaBluetooth"
-hardware = ["Qualcomm WCN7850 UART controller", "Qualcomm GENI UART"]
-os_abi = ["ipados-27.0.1-24A446"]
+hardware = ["Qualcomm QCA6390", "Qualcomm GENI UART"]
+os_abi = ["ios-16.7.16-20H392"]
 board_dependencies = ["WCN power, clocks, pins and IRQs", "mapped DMA addresses", "firmware files"]
-verified_devices = ["sheng"]
+verified_devices = []
 dependencies = []
-source_files = ["include/qbt.h", "include/qbt_geni.h", "include/qbt_transport.h"]
-runtime_identifiers = ["qbt_transport", "com.apple.uart.sk.bluetooth", "kern.qbt_boot", "kern.qbt_power_on", "kern.qbt_firmware"]
+source_files = ["kebab_bluetooth.c", "kebab_bluetooth.h", "kebab_bt_uart.c", "kebab_bluetooth_power.c", "kebab_bt_clock_impl.h", "kebab_bt_fat_impl.h", "kebab_bt_firmware_impl.h", "kebab_bt_hw_impl.h", "kebab_bt_power_impl.h", "kebab_bt_uart_impl.h"]
+runtime_identifiers = ["kebab_bluetooth_hardware_report", "kebab_bluetooth_power_report", "kebab_bluetooth_clock_prepare", "kebab_bluetooth_uart_loopback", "kebab_bluetooth_firmware_read", "kebab_bluetooth_firmware_report"]
 build_stage = "embedded"
 build = []
 outputs = []
 
 [[component]]
 id = "QcomDwc3"
-repository_id = 1448436865
+repository_id = 1517791352
 kind = "driver"
 function = "Qualcomm DWC3 USB device and host controller for Apple's native stacks"
 scope = "controller"
-repository = "https://github.com/UniXNU/QcomDwc3.git"
-revision = "e4efe95c903a737e0f5955e5b50a8fb4d2a7d718"
+repository = "https://github.com/yecw/QcomDwc3.git"
+revision = "ac7b5eab85eaea8ce290e850e2a22aaa6816dcfe"
 path = "drivers/QcomDwc3"
 hardware = ["Qualcomm DWC3 USB controller", "Synopsys eUSB2 PHY and PM8550B repeater", "QMP USB3/DP PHY", "PS5169 retimer"]
 os_abi = ["ipados-27.0.1-24A446"]
