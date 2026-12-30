@@ -7,6 +7,7 @@
 [board]
 name = "kebab"
 soc = "SM8250"
+soc_source = "sm8250"
 description = "OnePlus 8T"
 kit = "sheng"        # builders hardcode kits/sheng; package/ is mapped there
 

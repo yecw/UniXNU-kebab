@@ -1,6 +1,24 @@
 [submodule "drivers/KebabCPU"]
 	path = drivers/KebabCPU
-	url = https://github.com/GFander/KebabCPU
+	url = https://github.com/yecw/KebabCPU.git
 [submodule "drivers/KebabEarlyConsole"]
 	path = drivers/KebabEarlyConsole
-	url = https://github.com/GFander/KebabEarlyConsole
+	url = https://github.com/yecw/KebabEarlyConsole.git
+[submodule "drivers/GopFramebuffer"]
+	path = drivers/GopFramebuffer
+	url = https://github.com/yecw/GopFramebuffer.git
+[submodule "kits/XnuPrelink"]
+	path = kits/XnuPrelink
+	url = https://github.com/yecw/XnuPrelink.git
+[submodule "kits/AdrenoPM4"]
+	path = kits/AdrenoPM4
+	url = https://github.com/yecw/AdrenoPM4.git
+[submodule "kits/AdrenoFirmware"]
+	path = kits/AdrenoFirmware
+	url = https://github.com/yecw/AdrenoFirmware.git
+[submodule "kits/ArmSmmu4K"]
+	path = kits/ArmSmmu4K
+	url = https://github.com/yecw/ArmSmmu4K.git
+[submodule "socs/sm8250"]
+	path = socs/sm8250
+	url = https://github.com/yecw/UniXNU-sm8250-common.git

@@ -12,3 +12,10 @@ darwin = "22.6.0"
 version = "8796.141.3"
 driverkit_tag = "xnu-8796.121.2"
 trustcache_tag = "xnu-8796.101.5"
+
+# The device submodule pins this SoC for standalone 16 KiB builds.
+[[source]]
+name = "sm8250"
+kind = "soc"
+git = "https://github.com/yecw/UniXNU-sm8250-common.git"
+commit = "f5e358f1b69121fa8e8eaee5d57dea9be2cc8938"
