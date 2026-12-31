@@ -1,0 +1,62 @@
+{
+  "target": "20H392",
+  "arch": "arm64",
+  "page_size": 16384,
+  "candidate_sha256": "1474dbee98b3f2cfb9dd1afb37eeee1530a3a1d283efb838345786fa44a769b2",
+  "original_iogpu_text_sha256": "34aea2cba7f617ae031c37411027b34380c68bbe1e1a17d6abbf3bbabcc777cf",
+  "runtime_parent_evidence_log": "maintenance/t12-a650-origdisp15abi2/live.log",
+  "runtime_parent_evidence_sha256": "47656e69bf6ff60507a9922a600e9da96c10bfb4c597285c286530b94e5aa0a5",
+  "metaclass": "0xfffffe000adee448",
+  "instance_bytes": 136,
+  "vptr": "0xfffffe000a201e78",
+  "virtual_entries": 168,
+  "operational_overrides": [],
+  "metadata_overrides": [
+    0,
+    1,
+    7
+  ],
+  "protected_compatible_constructor_aliases": [
+    "0xfffffe0009d7d228",
+    "0xfffffe0009d7d248"
+  ],
+  "nondeleting_destructor": "0xfffffe0009d7d26c",
+  "get_meta_class": "0xfffffe0009d7d2b4",
+  "original_entry_sha256": {
+    "IOAcceleratorES::C2 alias #0": "6ae3681f2b8b1b5a1029e6789b2d89a966855d729f505e079bc1c389d0816da7",
+    "IOAcceleratorES::C2 alias #1": "125ae185010ba90753e406f60736d74c9ceb2e2067ffcd02e42b0eb08ecc95a3",
+    "IOAcceleratorES::D2 thunk (vtable[0])": "660b01d996c89acb817bd7f6724aa3ff21cac461430d6a49e9e634ed4b67e308",
+    "IOAcceleratorES::complete destructor (vtable[1])": "a23179298a795e28d250b424be15139c800ca98cce8e472831671a9390ff038e",
+    "IOAcceleratorES::getMetaClass": "3595b4814ad82ada70a4ce1c8b1837394856bf5f3428e79f6d29fcfd6ea8b42d"
+  },
+  "iogpu_metaclass": "0xfffffe000adee470",
+  "iogpu_instance_bytes": 704,
+  "iogpu_device_user_client_instance_bytes": 304,
+  "native_iogpu_instance_created": false,
+  "system_device_published": false,
+  "system_metal": false,
+  "original_desktop": false,
+  "derivation": "runtime OSMetaClass lookup on 20H392 (live.log); vtable scan in built prelinked kernel; constructor/destructor stubs resolved to original IOService C2/D2 through IOGPUFamily GOT (0xfffffe000a1fda08/0xfffffe000a1fda10); only metadata overrides [0,1,7].",
+  "iogpu_vptr": "0xfffffe000a202468",
+  "iogpu_virtual_entries": 214,
+  "iogpu_vtable_base_overrides": [
+    0,
+    1,
+    7,
+    14,
+    81,
+    82,
+    86,
+    87,
+    111,
+    141
+  ],
+  "iogpu_vtable_extra_entries": 46,
+  "iogpu_constructor": "0xfffffe0009d7d344",
+  "iogpu_destructor_slots": [
+    "0xfffffe0009d7d368",
+    "0xfffffe0009d7d36c"
+  ],
+  "iogpu_destructor_note": "both slots are brk #1 stubs; IOGPU overrides no non-deleting destructor; do not release/delete a raw IOGPU without further audit",
+  "iogpu_get_meta_class": "0xfffffe0009d7d370"
+}

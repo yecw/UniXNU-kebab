@@ -1,0 +1,63 @@
+--- a/iokit/Kernel/arm/KebabNativeBacklightService.h
++++ b/iokit/Kernel/arm/KebabNativeBacklightService.h
+@@ -1,4 +1,5 @@
+ /* SPDX-License-Identifier: MIT */
++#include <libkern/c++/OSData.h>
+ #include <libkern/c++/OSDictionary.h>
+ #include <libkern/c++/OSMetaClass.h>
+ #include <libkern/c++/OSNumber.h>
+@@ -70,11 +71,32 @@
+  return true;
+ #endif
+ }
++/* Reference: 20H392 CoreBrightness _DisplayCreateWithID reads these two
++ * IOService properties as 4-byte CFData holding 16.16 nits ("digital-dimming-
++ * min-nits" and "user-accessible-max-nits") before applying the marketing table
++ * or its built-in {5,140,400}-nit fallback. Missing both makes CoreBrightness
++ * overwrite its maximum nits with 0 and request 0 nits forever (observed on
++ * origdisp22bkl2). 2 and 540 nits are kebab's nominal scale from
++ * KebabBacklightNits.h (peak5400000 / binding10000), not measured photometry. */
++#define KEBAB_BACKLIGHT_MIN_NITS 2u
++static void kebab_backlight_publish_nits_range_locked(void)
++{
++ if(!kebab_backlight_service)return;
++ uint32_t min_fixed=KEBAB_BACKLIGHT_MIN_NITS<<16;
++ uint32_t max_fixed=KEBAB_BACKLIGHT_NITS_MAX<<16;
++ if(OSData *data=OSData::withBytes(&min_fixed,sizeof min_fixed)){
++  kebab_backlight_service->setProperty("digital-dimming-min-nits",data);data->release();
++ }
++ if(OSData *data=OSData::withBytes(&max_fixed,sizeof max_fixed)){
++  kebab_backlight_service->setProperty("user-accessible-max-nits",data);data->release();
++ }
++}
+ static void kebab_backlight_service_ready(void)
+ {
+  if(!kebab_backlight_service||!kebab_dsi_lock)return;
+  bool publish=false;IOLockLock(kebab_dsi_lock);
+  if(kebab_brightness_ready&&!kebab_backlight_published&&kebab_backlight_service_update_locked(kebab_brightness_applied)){
++  kebab_backlight_publish_nits_range_locked();
+   bool impersonated=kebab_apple_backlight_impersonate((KebabBacklightControl *)kebab_backlight_service);
+   bool conforms=kebab_backlight_service->metaCast("AppleARMBacklight")!=NULL;
+   IOLog("KEBAB BACKLIGHT: AppleARMBacklight metaclass=%p impersonate=%d conforms=%d\n",
+@@ -98,6 +120,13 @@
+ static IOReturn kebab_backlight_service_set_properties(IOService *service,OSObject *properties)
+ {
+  OSDictionary *dict=OSDynamicCast(OSDictionary,properties);if(!dict)return kIOReturnBadArgument;
++ OSNumber *fadePeriod=OSDynamicCast(OSNumber,dict->getObject("FadePeriod"));
++ static uint32_t kebab_backlight_property_calls;
++ if(kebab_backlight_property_calls<12){
++  kebab_backlight_property_calls++;
++  IOLog("KEBAB BACKLIGHT: request nits=%d brightness=%d fade=%d count=%u\n",
++        dict->getObject("brightness-nits")?1:0,dict->getObject("brightness")?1:0,fadePeriod?1:0,dict->getCount());
++ }
+  OSNumber *number=OSDynamicCast(OSNumber,dict->getObject("brightness-nits"));bool nits=number!=NULL;
+  if(!number)number=OSDynamicCast(OSNumber,dict->getObject("brightness"));
+  if(!number){
+@@ -114,6 +143,7 @@
+  if(kebab_brightness_ready&&!panic_active()){
+   kebab_backlight_service_requests++;kebab_backlight_last_nits=nits?(uint32_t)input:(uint32_t)(((uint64_t)level*KEBAB_BACKLIGHT_NITS_Q16_MAX)/2047);
+   error=kebab_native_backlight_apply_locked(level);
++  if(!error)(void)kebab_backlight_service_update_locked(level);
+  }
+  kebab_backlight_service_error=(uint32_t)error;IOLockUnlock(kebab_dsi_lock);
+  IOLog("KEBAB BACKLIGHT: service input=%llu unit=%s target=%u error=%u; actual DCS51/52 before success\n",input,nits?"nits-Q16.16":"device-level",level,(unsigned)error);

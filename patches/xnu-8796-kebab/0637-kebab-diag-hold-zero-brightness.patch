@@ -1,0 +1,41 @@
+--- a/iokit/Kernel/arm/KebabNativeBacklightService.h
++++ b/iokit/Kernel/arm/KebabNativeBacklightService.h
+@@ -1,4 +1,5 @@
+ /* SPDX-License-Identifier: MIT */
++#include <libkern/c++/OSCollectionIterator.h>
+ #include <libkern/c++/OSData.h>
+ #include <libkern/c++/OSDictionary.h>
+ #include <libkern/c++/OSMetaClass.h>
+@@ -126,6 +127,18 @@
+   kebab_backlight_property_calls++;
+   IOLog("KEBAB BACKLIGHT: request nits=%d brightness=%d fade=%d count=%u\n",
+         dict->getObject("brightness-nits")?1:0,dict->getObject("brightness")?1:0,fadePeriod?1:0,dict->getCount());
++  OSCollectionIterator *it=OSCollectionIterator::withCollection(dict);
++  if(it){
++   for(unsigned n=0;n<4;n++){
++    OSObject *key=it->getNextObject();if(!key)break;
++    OSSymbol *symbol=OSDynamicCast(OSSymbol,key);const char *name=symbol?symbol->getCStringNoCopy():"?";
++    OSObject *value=symbol?dict->getObject(symbol):NULL;OSNumber *number=OSDynamicCast(OSNumber,value);OSData *data=OSDynamicCast(OSData,value);
++    if(number)IOLog("KEBAB BACKLIGHT: request key[%u]=%s value=%llu\n",n,name,number->unsigned64BitValue());
++    else if(data)IOLog("KEBAB BACKLIGHT: request key[%u]=%s data-bytes=%u\n",n,name,data->getLength());
++    else IOLog("KEBAB BACKLIGHT: request key[%u]=%s type=%s\n",n,name,value?value->getMetaClass()->getClassName():"null");
++   }
++   it->release();
++  }
+  }
+  OSNumber *number=OSDynamicCast(OSNumber,dict->getObject("brightness-nits"));bool nits=number!=NULL;
+  if(!number)number=OSDynamicCast(OSNumber,dict->getObject("brightness"));
+@@ -139,6 +152,13 @@
+  if(nits){if(kebab_backlight_nits_q16_level(input,&level))return kIOReturnBadArgument;}
+  else {if(input>2047)return kIOReturnBadArgument;level=(uint32_t)input;}
+  if(!service||service!=kebab_backlight_service||service->isInactive()||!kebab_dsi_lock)return kIOReturnNoDevice;
++ /* DIAGNOSTIC (temporary): hold the panel's qualified initial level against a
++  * zero-nits request until a positive request arrives; keeps the panel lit
++  * while the CoreBrightness zero-request cause is being identified. */
++ if(level==0 && kebab_brightness_applied>0){
++  static uint32_t held;if(held<8){held++;IOLog("KEBAB BACKLIGHT: DIAG hold zero request; current=%u\n",kebab_brightness_applied);}
++  return kIOReturnSuccess;
++ }
+  IOLockLock(kebab_dsi_lock);int error=95;
+  if(kebab_brightness_ready&&!panic_active()){
+   kebab_backlight_service_requests++;kebab_backlight_last_nits=nits?(uint32_t)input:(uint32_t)(((uint64_t)level*KEBAB_BACKLIGHT_NITS_Q16_MAX)/2047);

@@ -1,0 +1,222 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -63,7 +63,7 @@
+  * the existing panic_active() console exception still displays panic text.
+  * Explicit kebabfb_noconsole=0 keeps the development screen console.
+  */
+-#include "KebabSurface.h"
++#include <IOKit/IOService.h>
+ #include "KebabPixelFormat.h"
+ #include <kern/kebab_capture.h>
+ 
+@@ -242,7 +242,6 @@
+ 	int32_t       fOffX, fOffY;                 /* logical origin of panel */
+ 	uintptr_t     fPixels;          /* kernel mapping of the panel memory */
+ 	IOMemoryMap  *fMap;
+-	KebabSurface *fSurface;         /* the panel memory as an IOSurface */
+ 	IOLock       *fLock;            /* swaps, clients, configuration */
+ 	OSArray      *fClients;
+ 	uint32_t      fSwapID;          /* last id handed out by SwapBegin */
+@@ -328,7 +327,6 @@
+ 	fVsyncAdded = false;
+ 	fStopping = true;
+ 	fMap = NULL;
+-	fSurface = NULL;
+ 	fLock = NULL;
+ 	fClients = NULL;
+ 	fPixels = 0;
+@@ -381,10 +379,6 @@
+ 	fClients = NULL;
+ 	OSSafeReleaseNULL(clients);
+ 	OSSafeReleaseNULL(fMap);
+-	if (fSurface != NULL) {
+-		kebab_surface_release_physical(fSurface);
+-		fSurface = NULL;
+-	}
+ 	fPixels = 0;
+ 	if (fLock != NULL) {
+ 		if (fConsolePaused) {
+@@ -472,8 +466,11 @@
+ 	fOffY = (int32_t)(fLogicalH - fHeight) / 2;
+ 	fLock = IOLockAlloc();
+ 	fClients = OSArray::withCapacity(4);
+-	fSurface = kebab_surface_create_physical(fPhys, fWidth, fHeight, fRowBytes, KEBAB_FB_FORMAT_BGRA);
+-	fPixels = fSurface != NULL ? fSurface->kernelAddress() : 0;
++	/* Original-display migration: the built-in KebabSurface object is no longer
++	 * compiled. KebabAppleCLCD is not started; keep this path inert and fail
++	 * cleanly before registering any service.
++	 * Ref: docs/IOSURFACE-MIGRATION.md follow-up phase 2, step 2. */
++	fPixels = 0;
+ 	fWorkLoop = IOWorkLoop::workLoop();
+ 	if (fLock == NULL || fClients == NULL || fPixels == 0 || fWorkLoop == NULL) {
+ 		IOLog("KEBAB FB: setup failed\n");
+@@ -494,9 +491,6 @@
+ 	setProperty("DisplayPipePlaneBaseAlignment", 64ULL, 32);
+     kebab_native_backlight_bind(this); /* Real framebuffer entry; match only after DCS qualification. */
+ 	registerService();
+-	IOLog("KEBAB FB: KebabAppleCLCD %ux%u stride %u at 0x%llx, default surface %u, "
+-	    "presented as %ux%u (panel origin %d,%d)\n",
+-	    fWidth, fHeight, fRowBytes, fPhys, fSurface->id, fLogicalW, fLogicalH, fOffX, fOffY);
+ 	return true;
+ 
+ fail:
+@@ -775,94 +769,10 @@
+ void
+ KebabAppleCLCD::present(const uint8_t *rec, uint32_t swapID)
+ {
+-	uint32_t mask = get32(rec, 0x104);
+-	uint32_t displayed[KEBAB_FB_LAYERS] = { 0, 0, 0, 0 };
+-	FrameTrace trace = {};trace.id = swapID;trace.mask = mask;
+-
+-	/* Never overwrite the panic screen with a subsequent queued GUI frame. */
+-	if (panic_active()) return;
+-
+-	for (uint32_t layer = 0; layer < KEBAB_FB_LAYERS; layer++) {
+-		uint32_t id = get32(rec, 0x54 + 4 * layer);
+-		const uint8_t *a = rec + 0x64 + 16 * layer;
+-		const uint8_t *b = rec + 0xc4 + 16 * layer;
+-		int32_t sx = (int32_t)get32(a, 0), sy = (int32_t)get32(a, 4);
+-		int32_t dx = (int32_t)get32(b, 0), dy = (int32_t)get32(b, 4);
+-		int32_t w = (int32_t)get32(b, 8), h = (int32_t)get32(b, 12);
+-
+-		if (!(mask & (1u << layer)) || id == 0) {
+-			continue;
+-		}
+-		trace.selected++;trace.surfaces[layer] = id;
+-		KebabSurface *s = kebab_surface_copy(id);
+-		if (s != NULL) {
+-			displayed[layer] = id;trace.found++;trace.formats[layer] = s->pixelFormat;
+-		}
+-		if ((fDebugFlags & 1) || kebab_fb_swaps_logged < 16) {
+-			kebab_fb_swaps_logged++;
+-			IOLog("KEBAB FB: swap %u layer %u surface %u %ux%u fmt 0x%x bpr %u a %d,%d %ux%u b %d,%d %dx%d\n",
+-			    swapID, layer, id, s ? s->width : 0, s ? s->height : 0,
+-			    s ? s->pixelFormat : 0, s ? s->bytesPerRow : 0, sx, sy, get32(a, 8),
+-			    get32(a, 12), dx, dy, w, h);
+-		}
+-		if (s == NULL || s == fSurface) {
+-			if (s == NULL) trace.missing++;else trace.self++;
+-			OSSafeReleaseNULL(s);
+-			continue;
+-		}
+-		/* Validate the entire requested source before taking the console or
+-		 * writing device memory. Destination clipping never shifts the source
+-		 * origin: every physical pixel maps through the logical rectangle. */
+-        uintptr_t src = s->kernelAddress();
+-        uint32_t bpe = s->bytesPerElement ? s->bytesPerElement : 4;
+-        bool wide = bpe == 8 && s->pixelFormat == KPF_W40A;
+-        int32_t sw = (int32_t)get32(a, 8), sh = (int32_t)get32(a, 12);
+-        if (w == 0 && h == 0) { w = (int32_t)s->width; h = (int32_t)s->height; }
+-        if (sw == 0 && sh == 0) { sw = w; sh = h; }
+-        int32_t left, top, right, bottom;
+-        bool valid = src && s->memory && s->planeCount == 0 &&
+-            s->elementWidth == 1 && s->elementHeight == 1 &&
+-            ((bpe == 4 && s->pixelFormat == KEBAB_FB_FORMAT_BGRA) || wide) &&
+-            s->width && s->height && s->width <= 16384 && s->height <= 16384 &&
+-            sx >= 0 && sy >= 0 && sw > 0 && sh > 0 &&
+-            (uint64_t)sx + sw <= s->width && (uint64_t)sy + sh <= s->height &&
+-            s->bytesPerRow >= (uint64_t)s->width * bpe &&
+-            (uint64_t)s->offset + (uint64_t)(sy + sh - 1) * s->bytesPerRow +
+-                (uint64_t)(sx + sw) * bpe <= s->memory->getLength() &&
+-            (uint64_t)s->offset + (uint64_t)(sy + sh - 1) * s->bytesPerRow +
+-                (uint64_t)(sx + sw) * bpe <= s->allocSize &&
+-            kebab_fb_panel_rect(dx, dy, w, h, fLogicalW, fLogicalH,
+-                fWidth, fHeight, &left, &top, &right, &bottom);
+-        if (valid) {
+-            kebab_fb_handoff_console(&fConsolePaused, s->pixelFormat, s->planeCount,
+-                left == 0 && top == 0 && right == (int32_t)fWidth && bottom == (int32_t)fHeight);
+-            for (int32_t y = top; y < bottom; y++) {
+-                if (panic_active()) { s->release(); return; }
+-                uint32_t iy = sy + kebab_fb_sample(y, fHeight, fLogicalH, dy, h, sh);
+-                volatile uint32_t *to = (volatile uint32_t *)(fPixels + (uint64_t)y * fRowBytes);
+-                const uint8_t *row = (const uint8_t *)(src + s->offset + (uint64_t)iy * s->bytesPerRow);
+-                for (int32_t x = left; x < right; x++) {
+-                    uint32_t ix = sx + kebab_fb_sample(x, fWidth, fLogicalW, dx, w, sw);
+-                    const uint8_t *pixel = row + (uint64_t)ix * bpe;
+-                    /* GOP may be Device memory. Keep individual aligned
+-                     * 32-bit volatile stores, including the BGRA path. */
+-                    to[x] = wide ? kpf_gop_pixel(pixel) :
+-                        ((uint32_t)pixel[0] | (uint32_t)pixel[1] << 8 |
+-                         (uint32_t)pixel[2] << 16 | (uint32_t)pixel[3] << 24);
+-                }
+-                trace.bytes += (uint64_t)(right - left) * 4;
+-            }
+-        } else trace.rejected++;
+-		s->release();
+-	}
+-
+-	IOLockLock(fLock);
+-	fTracePresented++;fTraceLast = trace;
+-	if (fTracePresented == 1) fTraceFirst = trace;
+-	for (uint32_t layer = 0; layer < KEBAB_FB_LAYERS; layer++) {
+-		fLayerSurface[layer] = displayed[layer];
+-	}
+-	IOLockUnlock(fLock);
++	(void)rec;
++	(void)swapID;
++	/* Built-in display path disabled by the original-display migration; the
++	 * original IOMobileFramebufferLegacy/NativeLegacyDisplay presents frames. */
+ }
+ 
+ extern "C" void kebab_framebuffer_report(void);
+@@ -1335,7 +1245,7 @@
+         image->format=KEBAB_FB_FORMAT_BGRA;image->total=bytes;image->stable=1;image->flags=1;return 0;
+     }
+     if(source==2 || source==3) {
+-        IOLog("KEBAB CAPTURE: source %u rejected; built-in KebabSurface IDs are not original IOSurface compositor frames\n", source);
++        IOLog("KEBAB CAPTURE: source %u rejected; built-in surface IDs are not original IOSurface compositor frames\n", source);
+         return 95;
+     }
+     return 95;
+@@ -1356,7 +1266,7 @@
+ extern "C" void
+ kebab_capture_report(void)
+ {
+-    IOLog("KEBAB CAPTURE SOURCE: GOP uses retained readonly mappings; built-in KebabSurface table is not original compositor state\n");
++    IOLog("KEBAB CAPTURE SOURCE: GOP uses retained readonly mappings; built-in surface table is not original compositor state\n");
+     kebab_framebuffer_report();
+     IOLog("KEBAB SURFACES: built-in table is not queried as original IOSurface state\n");
+ }
+@@ -1583,8 +1493,9 @@
+ 
+ 	switch (selector) {
+ 	case kKebabFBGetLayerDefaultSurface:
+-		out[0] = kebab_surface_port_in_task(fFB->fSurface, fTask);
+-		outCount = 1;
++		/* Built-in surface table is no longer compiled; original display uses
++		 * the original IOMobileFramebuffer user client, not this selector. */
++		ret = kIOReturnUnsupported;
+ 		break;
+ 	case kKebabFBSwapBegin:
+ 		IOLockLock(fFB->fLock);
+@@ -1739,28 +1650,8 @@
+ 		ret = kIOReturnUnsupported;
+ 		break;
+ 	case kKebabFBCopyDisplayedSurface: {
+-		uint32_t layer = args->scalarInputCount > 0 ? (uint32_t)args->scalarInput[0] : 0;
+-		uint32_t id;
+-		KebabSurface *s;
+-		if (layer >= KEBAB_FB_LAYERS) {
+-			ret = kIOReturnBadArgument;
+-			break;
+-		}
+-		IOLockLock(fFB->fLock);
+-		id = fFB->fLayerSurface[layer];
+-		IOLockUnlock(fFB->fLock);
+-		if (id == 0) {
+-			ret = kIOReturnNoDevice;        /* nothing presented on it yet */
+-			break;
+-		}
+-		s = kebab_surface_copy(id);
+-		if (s == NULL) {
+-			ret = kIOReturnNotFound;
+-			break;
+-		}
+-		out[0] = kebab_surface_port_in_task(s, fTask);
+-		outCount = 1;
+-		s->release();
++		/* Built-in surface table is no longer compiled. */
++		ret = kIOReturnUnsupported;
+ 		break;
+ 	}
+ 	case kKebabFBNotifications:

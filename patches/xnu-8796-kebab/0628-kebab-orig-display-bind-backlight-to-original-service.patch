@@ -1,0 +1,23 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -1878,3 +1878,20 @@
+  kebab_a650_gpu_cp_hold_prepare();
+  return __atomic_load_n(&kebab_gpu_cp_hold_state,__ATOMIC_ACQUIRE)==2?kebab_gpu_cp_hold_result:95;
+ }
++
++/* Original-display migration: bind the native backlight child to the active
++ * original IOMobileFramebuffer service instead of only inside the not-started
++ * built-in KebabAppleCLCD. Same start/bind calls as KebabAppleCLCD::start;
++ * publication still waits for real DCS command/readback qualification.
++ * Ref: iokit/Kernel/arm/KebabFramebuffer.cpp KebabAppleCLCD::start lines 422,495;
++ *      docs/IOSURFACE-MIGRATION.md follow-up phase 2. */
++extern "C" bool kebab_orig_display_backlight_bind(IOService *service)
++{
++    if (!service) return false;
++    if (!kebab_native_backlight_start()) {
++        IOLog("KEBAB BRIGHTNESS: worker allocation failed; hardware brightness unavailable\n");
++        return false;
++    }
++    kebab_native_backlight_bind(service);
++    return kebab_backlight_service != nullptr;
++}

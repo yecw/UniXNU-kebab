@@ -1,0 +1,17 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -107,8 +107,14 @@
+ #include "KebabVblankClock.h"
+ static uint64_t kebab_fb_hw_notifications,kebab_fb_sw_notifications,kebab_fb_last_irq;
+ static uint32_t kebab_fb_clock_mode,kebab_fb_hardware_copies;
++/* Original-display migration: NativeLegacyDisplay owns the active display, so
++ * its vblank observation (bridge sampler thread + hardware INTID115 IRQ) replaces the
++ * not-started built-in KebabAppleCLCD clock. Fall back to the built-in fields
++ * when no original-display bridge is linked. */
++extern "C" int native_legacy_vblank_snapshot(uint32_t out[8]) __attribute__((weak_import));
+ static void kebab_fb_vblank_snapshot(uint32_t out[8])
+ {
++ if(native_legacy_vblank_snapshot && native_legacy_vblank_snapshot(out))return;
+  uint64_t hw=__atomic_load_n(&kebab_fb_hw_notifications,__ATOMIC_ACQUIRE),sw=__atomic_load_n(&kebab_fb_sw_notifications,__ATOMIC_ACQUIRE),event=__atomic_load_n(&kebab_fb_last_irq,__ATOMIC_ACQUIRE);
+  out[0]=__atomic_load_n(&kebab_fb_clock_mode,__ATOMIC_ACQUIRE);out[1]=(uint32_t)hw;out[2]=(uint32_t)(hw>>32);out[3]=(uint32_t)sw;out[4]=(uint32_t)(sw>>32);out[5]=(uint32_t)event;out[6]=(uint32_t)(event>>32);out[7]=__atomic_load_n(&kebab_fb_hardware_copies,__ATOMIC_ACQUIRE);
+ }

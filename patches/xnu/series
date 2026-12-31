@@ -493,12 +493,50 @@ device:scripts/xnu-16k-compat/0005-kebab-header-guard.patch
 # AppleM2ScalerCSCDriver can load, and leave the scaler to the original kext.
 device:patches/xnu-8796-kebab/0624-kebab-orig-display-rename-builtin-scaler-and-disable-custom-start.patch
 
-# TEMPORARY diagnostic (remove after reading paniclog): dump in-memory paniclog on USB panic pump.
-device:patches/xnu-8796-kebab/0699-temp-paniclog-usb.patch
-
 # Original IOSurface follow-up: stop publishing the built-in surface root,
 # reject capture of built-in KebabSurface IDs, and point self-test/manifest
 # at the original IOCoreSurfaceRoot / IOMobileFramebuffer providers.
 device:patches/xnu-8796-kebab/0625-kebab-orig-iosurface-unpublish-builtin-surface-root.patch
 device:patches/xnu-8796-kebab/0626-kebab-orig-iosurface-reject-builtin-surface-capture.patch
 device:patches/xnu-8796-kebab/0627-kebab-orig-iosurface-selftest-original-roots.patch
+
+# Original display stack follow-up: bind the native backlight child to the active
+# original IOMobileFramebuffer service, and stop compiling the unused built-in
+# software scaler while the original AppleM2ScalerCSCDriver provides scaling.
+device:patches/xnu-8796-kebab/0628-kebab-orig-display-bind-backlight-to-original-service.patch
+device:patches/xnu-8796-kebab/0629-kebab-orig-display-stop-compiling-builtin-scaler.patch
+
+# Original display stack follow-up: isolate the remaining built-in surface calls in
+# the inactive KebabAppleCLCD path, then stop compiling the built-in surface object.
+device:patches/xnu-8796-kebab/0630-kebab-orig-display-isolate-builtin-surface-calls.patch
+device:patches/xnu-8796-kebab/0631-kebab-orig-display-stop-compiling-builtin-surface.patch
+
+# Original IOSurface selftest fix: IOSurfaceRootUserClient is IOUserClient2022;
+# legacy externalMethod(13) panics, so test only the real name/open/close path.
+device:patches/xnu-8796-kebab/0632-kebab-orig-iosurface-selftest-open-close-only.patch
+
+# Original display capture: source 2 maps the firmware GOP read-only and returns a
+# stable BGRA panel snapshot (source 3 original IOSurface ID capture stays rejected).
+device:patches/xnu-8796-kebab/0633-kebab-orig-display-capture-gop-source2.patch
+
+# Original display: vblank snapshots (used by DCS/DCLK qualification gates) read the
+# NativeLegacyDisplay hardware-IRQ clock when the built-in framebuffer is not started.
+device:patches/xnu-8796-kebab/0634-kebab-orig-display-use-nld-vblank-snapshot.patch
+
+# Original display backlight: answer AppleARMBacklight metaclass and accept CoreBrightness property sets.
+device:patches/xnu-8796-kebab/0635-kebab-orig-display-backlight-applearmbacklight-identity.patch
+
+# Original display backlight: publish CoreBrightness digital-dimming-min-nits/user-accessible-max-nits range.
+device:patches/xnu-8796-kebab/0636-kebab-orig-display-backlight-corebrightness-nits-range.patch
+
+# DIAGNOSTIC: log CoreBrightness request keys and hold initial brightness against zero.
+device:patches/xnu-8796-kebab/0637-kebab-diag-hold-zero-brightness.patch
+
+# DIAGNOSTIC: log unhandled CoreBrightness property names (slider path).
+device:patches/xnu-8796-kebab/0638-kebab-diag-unhandled-backlight-property-log.patch
+
+# DIAGNOSTIC: log DisplayBrightness dictionary values and slider position units.
+device:patches/xnu-8796-kebab/0639-kebab-diag-displaybrightness-payload-log.patch
+
+# DIAGNOSTIC: log only DisplayBrightness dictionary events with values, not other unhandled keys.
+device:patches/xnu-8796-kebab/0640-kebab-diag-displaybrightness-values-only.patch

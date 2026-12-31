@@ -1,0 +1,52 @@
+--- a/iokit/Kernel/arm/KebabNativeBacklightService.h
++++ b/iokit/Kernel/arm/KebabNativeBacklightService.h
+@@ -191,26 +191,32 @@
+  /* DIAGNOSTIC: dump CoreBrightness slider property payloads (DisplayBrightness
+   * dictionary and DisplayBrightnessSliderPosition) before IOService fallback. */
+  OSDictionary *dict=OSDynamicCast(OSDictionary,properties);
+- static uint32_t kebab_backlight_unhandled_calls;
+- if(dict && kebab_backlight_unhandled_calls<32){
+-  kebab_backlight_unhandled_calls++;
++ static uint32_t kebab_backlight_display_calls,kebab_backlight_slider_calls;
++ if(dict){
+   OSObject *displayBrightness=dict->getObject("DisplayBrightness");
+-  OSDictionary *nested=OSDynamicCast(OSDictionary,displayBrightness);
+-  if(nested){
+-   IOLog("KEBAB BACKLIGHT: DisplayBrightness dict count=%u\n",nested->getCount());
+-   OSCollectionIterator *nit=OSCollectionIterator::withCollection(nested);
+-   if(nit){
+-    for(unsigned n=0;n<8;n++){
+-     OSObject *key=nit->getNextObject();if(!key)break;
+-     OSSymbol *symbol=OSDynamicCast(OSSymbol,key);const char *name=symbol?symbol->getCStringNoCopy():"?";
+-     char tag[64];snprintf(tag,sizeof tag,"DisplayBrightness.%s",name);
+-     kebab_backlight_log_value(tag,symbol?nested->getObject(symbol):NULL);
++  if(displayBrightness && kebab_backlight_display_calls<12){
++   kebab_backlight_display_calls++;
++   IOLog("KEBAB BACKLIGHT: DisplayBrightness event=%u\n",kebab_backlight_display_calls);
++   OSDictionary *nested=OSDynamicCast(OSDictionary,displayBrightness);
++   if(nested){
++    IOLog("KEBAB BACKLIGHT: DisplayBrightness dict count=%u\n",nested->getCount());
++    OSCollectionIterator *nit=OSCollectionIterator::withCollection(nested);
++    if(nit){
++     for(unsigned n=0;n<8;n++){
++      OSObject *key=nit->getNextObject();if(!key)break;
++      OSSymbol *symbol=OSDynamicCast(OSSymbol,key);const char *name=symbol?symbol->getCStringNoCopy():"?";
++      char tag[64];snprintf(tag,sizeof tag,"DisplayBrightness.%s",name);
++      kebab_backlight_log_value(tag,symbol?nested->getObject(symbol):NULL);
++     }
++     nit->release();
+     }
+-    nit->release();
+-   }
+-  } else kebab_backlight_log_value("DisplayBrightness",displayBrightness);
++   } else kebab_backlight_log_value("DisplayBrightness",displayBrightness);
++  }
+   OSObject *sliderPosition=dict->getObject("DisplayBrightnessSliderPosition");
+-  if(sliderPosition)kebab_backlight_log_value("SliderPosition",sliderPosition);
++  if(sliderPosition && kebab_backlight_slider_calls<20){
++   kebab_backlight_slider_calls++;
++   kebab_backlight_log_value("SliderPosition",sliderPosition);
++  }
+  }
+  return IOService::setProperties(properties);
+ }

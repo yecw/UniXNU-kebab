@@ -5,7 +5,7 @@
 #   scripts/apply-orig-iosurface-patches.sh /path/to/xnu-work
 #
 # The XNU tree must already contain the orig-display-migration series through
-# 0699 (0621-0624 applied, built-in classes renamed). The normal unixnu kernel
+# 0624 (built-in classes renamed; temporary 0699 removed). The normal unixnu kernel
 # build also applies these patches automatically because they are listed in
 # patches/xnu/series.
 set -euo pipefail
@@ -21,6 +21,19 @@ patches=(
 	"$repo/patches/xnu-8796-kebab/0625-kebab-orig-iosurface-unpublish-builtin-surface-root.patch"
 	"$repo/patches/xnu-8796-kebab/0626-kebab-orig-iosurface-reject-builtin-surface-capture.patch"
 	"$repo/patches/xnu-8796-kebab/0627-kebab-orig-iosurface-selftest-original-roots.patch"
+	"$repo/patches/xnu-8796-kebab/0628-kebab-orig-display-bind-backlight-to-original-service.patch"
+	"$repo/patches/xnu-8796-kebab/0629-kebab-orig-display-stop-compiling-builtin-scaler.patch"
+	"$repo/patches/xnu-8796-kebab/0630-kebab-orig-display-isolate-builtin-surface-calls.patch"
+	"$repo/patches/xnu-8796-kebab/0631-kebab-orig-display-stop-compiling-builtin-surface.patch"
+	"$repo/patches/xnu-8796-kebab/0632-kebab-orig-iosurface-selftest-open-close-only.patch"
+	"$repo/patches/xnu-8796-kebab/0633-kebab-orig-display-capture-gop-source2.patch"
+	"$repo/patches/xnu-8796-kebab/0634-kebab-orig-display-use-nld-vblank-snapshot.patch"
+	"$repo/patches/xnu-8796-kebab/0635-kebab-orig-display-backlight-applearmbacklight-identity.patch"
+	"$repo/patches/xnu-8796-kebab/0636-kebab-orig-display-backlight-corebrightness-nits-range.patch"
+	"$repo/patches/xnu-8796-kebab/0637-kebab-diag-hold-zero-brightness.patch"
+	"$repo/patches/xnu-8796-kebab/0638-kebab-diag-unhandled-backlight-property-log.patch"
+	"$repo/patches/xnu-8796-kebab/0639-kebab-diag-displaybrightness-payload-log.patch"
+	"$repo/patches/xnu-8796-kebab/0640-kebab-diag-displaybrightness-values-only.patch"
 )
 
 for patch in "${patches[@]}"; do

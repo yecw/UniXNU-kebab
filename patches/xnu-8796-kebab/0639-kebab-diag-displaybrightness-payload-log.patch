@@ -1,0 +1,67 @@
+--- a/iokit/Kernel/arm/KebabNativeBacklightService.h
++++ b/iokit/Kernel/arm/KebabNativeBacklightService.h
+@@ -169,29 +169,48 @@
+  IOLog("KEBAB BACKLIGHT: service input=%llu unit=%s target=%u error=%u; actual DCS51/52 before success\n",input,nits?"nits-Q16.16":"device-level",level,(unsigned)error);
+  return !error?kIOReturnSuccess:error==95?kIOReturnNotReady:error==12?kIOReturnNoMemory:kIOReturnIOError;
+ }
++static void kebab_backlight_log_value(const char *tag,OSObject *value)
++{
++ if(!value){IOLog("KEBAB BACKLIGHT: %s null\n",tag);return;}
++ OSNumber *number=OSDynamicCast(OSNumber,value);OSData *data=OSDynamicCast(OSData,value);OSString *string=OSDynamicCast(OSString,value);
++ if(number){
++  uint64_t raw=number->unsigned64BitValue();IOLog("KEBAB BACKLIGHT: %s OSNumber raw=%llu hex=%llx bits=%u\n",tag,raw,raw,number->numberOfBits());
++ } else if(data){
++  const uint8_t *bytes=(const uint8_t *)data->getBytesNoCopy();
++  if(bytes && data->getLength()>=4){
++   uint32_t u=0;memcpy(&u,bytes,4);
++   IOLog("KEBAB BACKLIGHT: %s OSData bytes=%u u32=%08x\n",tag,data->getLength(),u);
++  } else IOLog("KEBAB BACKLIGHT: %s OSData bytes=%u\n",tag,data->getLength());
++ } else if(string){
++  IOLog("KEBAB BACKLIGHT: %s OSString %s\n",tag,string->getCStringNoCopy());
++ } else IOLog("KEBAB BACKLIGHT: %s type=%s\n",tag,value->getMetaClass()->getClassName());
++}
+ IOReturn KebabBacklightControl::setProperties(OSObject *properties)
+ {
+  if(kebab_backlight_service_handles(properties))return kebab_backlight_service_set_properties(this,properties);
+- /* DIAGNOSTIC: CoreBrightness slider updates may use keys we do not handle
+-  * yet (e.g. DisplayBrightness); log every unhandled dictionary before the
+-  * IOService fallback so the unit/type can be identified. */
++ /* DIAGNOSTIC: dump CoreBrightness slider property payloads (DisplayBrightness
++  * dictionary and DisplayBrightnessSliderPosition) before IOService fallback. */
+  OSDictionary *dict=OSDynamicCast(OSDictionary,properties);
+  static uint32_t kebab_backlight_unhandled_calls;
+- if(dict && kebab_backlight_unhandled_calls<24){
++ if(dict && kebab_backlight_unhandled_calls<32){
+   kebab_backlight_unhandled_calls++;
+-  IOLog("KEBAB BACKLIGHT: unhandled count=%u\n",dict->getCount());
+-  OSCollectionIterator *it=OSCollectionIterator::withCollection(dict);
+-  if(it){
+-   for(unsigned n=0;n<4;n++){
+-    OSObject *key=it->getNextObject();if(!key)break;
+-    OSSymbol *symbol=OSDynamicCast(OSSymbol,key);const char *name=symbol?symbol->getCStringNoCopy():"?";
+-    OSObject *value=symbol?dict->getObject(symbol):NULL;OSNumber *number=OSDynamicCast(OSNumber,value);OSData *data=OSDynamicCast(OSData,value);
+-    if(number)IOLog("KEBAB BACKLIGHT: unhandled key[%u]=%s value=%llu bits=%u\n",n,name,number->unsigned64BitValue(),number->numberOfBits());
+-    else if(data)IOLog("KEBAB BACKLIGHT: unhandled key[%u]=%s data-bytes=%u\n",n,name,data->getLength());
+-    else IOLog("KEBAB BACKLIGHT: unhandled key[%u]=%s type=%s\n",n,name,value?value->getMetaClass()->getClassName():"null");
++  OSObject *displayBrightness=dict->getObject("DisplayBrightness");
++  OSDictionary *nested=OSDynamicCast(OSDictionary,displayBrightness);
++  if(nested){
++   IOLog("KEBAB BACKLIGHT: DisplayBrightness dict count=%u\n",nested->getCount());
++   OSCollectionIterator *nit=OSCollectionIterator::withCollection(nested);
++   if(nit){
++    for(unsigned n=0;n<8;n++){
++     OSObject *key=nit->getNextObject();if(!key)break;
++     OSSymbol *symbol=OSDynamicCast(OSSymbol,key);const char *name=symbol?symbol->getCStringNoCopy():"?";
++     char tag[64];snprintf(tag,sizeof tag,"DisplayBrightness.%s",name);
++     kebab_backlight_log_value(tag,symbol?nested->getObject(symbol):NULL);
++    }
++    nit->release();
+    }
+-   it->release();
+-  }
++  } else kebab_backlight_log_value("DisplayBrightness",displayBrightness);
++  OSObject *sliderPosition=dict->getObject("DisplayBrightnessSliderPosition");
++  if(sliderPosition)kebab_backlight_log_value("SliderPosition",sliderPosition);
+  }
+  return IOService::setProperties(properties);
+ }

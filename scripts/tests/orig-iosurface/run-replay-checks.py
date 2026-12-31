@@ -72,7 +72,18 @@ def main() -> int:
         framebuffer = read(tree, "iokit/Kernel/arm/KebabFramebuffer.cpp")
         capture = framebuffer.split("kebab_capture_open", 1)[1].split("kebab_capture_close", 1)[0]
         assert "kebab_surface_copy" not in capture
-        assert "source %u rejected" in capture
+        # 0633 exposes the GOP only. Original IOSurface ID capture stays unsupported.
+        source3, source2 = capture.split("if(source==3)", 1)[1].split("if(source==2)", 1)
+        assert "source 3 rejected" in source3 and "return 95;" in source3
+        assert "native_legacy_gop_capture_copy(data," in source2
+        assert "native_legacy_gop_capture_copy(check," in source2
+        assert "image->source=2;" in source2 and "image->stable=1;" in source2
+
+        files = read(tree, "iokit/conf/files.arm64")
+        assert "KebabSoftwareScaler.cpp" not in files
+        assert "KebabSurface.cpp" not in files
+        assert "KebabFramebuffer.cpp" in files
+        assert "kebab_surface_" not in framebuffer
 
         selftest = read(tree, "iokit/Kernel/arm/KebabDriverSelfTest.cpp")
         assert 'nameMatching("IOCoreSurfaceRoot")' in selftest

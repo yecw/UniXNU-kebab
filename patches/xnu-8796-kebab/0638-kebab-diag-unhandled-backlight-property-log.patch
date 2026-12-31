@@ -1,0 +1,29 @@
+--- a/iokit/Kernel/arm/KebabNativeBacklightService.h
++++ b/iokit/Kernel/arm/KebabNativeBacklightService.h
+@@ -172,5 +172,26 @@
+ IOReturn KebabBacklightControl::setProperties(OSObject *properties)
+ {
+  if(kebab_backlight_service_handles(properties))return kebab_backlight_service_set_properties(this,properties);
++ /* DIAGNOSTIC: CoreBrightness slider updates may use keys we do not handle
++  * yet (e.g. DisplayBrightness); log every unhandled dictionary before the
++  * IOService fallback so the unit/type can be identified. */
++ OSDictionary *dict=OSDynamicCast(OSDictionary,properties);
++ static uint32_t kebab_backlight_unhandled_calls;
++ if(dict && kebab_backlight_unhandled_calls<24){
++  kebab_backlight_unhandled_calls++;
++  IOLog("KEBAB BACKLIGHT: unhandled count=%u\n",dict->getCount());
++  OSCollectionIterator *it=OSCollectionIterator::withCollection(dict);
++  if(it){
++   for(unsigned n=0;n<4;n++){
++    OSObject *key=it->getNextObject();if(!key)break;
++    OSSymbol *symbol=OSDynamicCast(OSSymbol,key);const char *name=symbol?symbol->getCStringNoCopy():"?";
++    OSObject *value=symbol?dict->getObject(symbol):NULL;OSNumber *number=OSDynamicCast(OSNumber,value);OSData *data=OSDynamicCast(OSData,value);
++    if(number)IOLog("KEBAB BACKLIGHT: unhandled key[%u]=%s value=%llu bits=%u\n",n,name,number->unsigned64BitValue(),number->numberOfBits());
++    else if(data)IOLog("KEBAB BACKLIGHT: unhandled key[%u]=%s data-bytes=%u\n",n,name,data->getLength());
++    else IOLog("KEBAB BACKLIGHT: unhandled key[%u]=%s type=%s\n",n,name,value?value->getMetaClass()->getClassName():"null");
++   }
++   it->release();
++  }
++ }
+  return IOService::setProperties(properties);
+ }

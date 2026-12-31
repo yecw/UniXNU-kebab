@@ -1,0 +1,10 @@
+--- a/iokit/conf/files.arm64
++++ b/iokit/conf/files.arm64
+@@ -8,7 +8,6 @@
+ iokit/Kernel/arm/KebabFramebuffer.cpp                          optional iokitcpp
+ iokit/Kernel/arm/KebabGpuSmmuNativeCandidate.cpp                optional iokitcpp
+ iokit/Kernel/arm/KebabGpuFirstAttachNative.cpp                  optional iokitcpp
+-iokit/Kernel/arm/KebabSoftwareScaler.cpp                       optional iokitcpp
+ iokit/Kernel/arm/AppleARMSMP.cpp    					optional iokitcpp
+ 
+ # NEGRONI device-tree platform (empty translation unit on other boards)

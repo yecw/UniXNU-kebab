@@ -1,0 +1,86 @@
+--- a/iokit/Kernel/arm/KebabNativeBacklightService.h
++++ b/iokit/Kernel/arm/KebabNativeBacklightService.h
+@@ -1,6 +1,8 @@
+ /* SPDX-License-Identifier: MIT */
+ #include <libkern/c++/OSDictionary.h>
++#include <libkern/c++/OSMetaClass.h>
+ #include <libkern/c++/OSNumber.h>
++#include <libkern/c++/OSSymbol.h>
+ #include "KebabBacklightNits.h"
+ class KebabBacklightControl : public IOService {
+  OSDeclareDefaultStructors(KebabBacklightControl);
+@@ -39,13 +41,47 @@
+   * command/readback qualification. Re-registering an already matched FB
+   * cannot deliver a new IOServiceFirstMatch notification (IOService.cpp). */
+ }
++/* Reference: UniXNU-sheng/package/AppleARMBacklight.cpp:384-430 and
++ * docs/drivers/sheng-backlight.md. CoreBrightness finds a backlight with
++ * backlight-control=true and takes it for the built-in display only when
++ * IOObjectConformsTo(service, "AppleARMBacklight") holds. AppleARMPlatform
++ * already owns that class name, so a duplicate OSMetaClass would panic; copy
++ * this class's vtable and make slot 7 (getMetaClass) answer the original
++ * AppleARMBacklight metaclass. KEBAB is arm64 (non-PAC), the same path the
++ * reference takes when ptrauth_calls is absent. */
++static const OSMetaClass *kebab_apple_backlight_class;
++static const OSMetaClass *kebab_apple_backlight_meta(const OSMetaClassBase *){return kebab_apple_backlight_class;}
++static bool kebab_apple_backlight_impersonate(KebabBacklightControl *service)
++{
++ enum {kSlots=320,kGetMetaClass=7};
++ const OSSymbol *name=OSSymbol::withCString("AppleARMBacklight");
++ kebab_apple_backlight_class=name?OSMetaClass::getMetaClassWithName(name):NULL;
++ OSSafeReleaseNULL(name);
++ if(!kebab_apple_backlight_class||!service)return false;
++#if __has_feature(ptrauth_calls)
++ return false; /* Keep the real class on arm64e; the P33 kernel is non-PAC arm64. */
++#else
++ uintptr_t *copy=(uintptr_t *)IOMalloc(kSlots*sizeof(uintptr_t));
++ if(!copy)return false;
++ memcpy(copy,*(uintptr_t **)service,kSlots*sizeof(uintptr_t));
++ copy[kGetMetaClass]=(uintptr_t)&kebab_apple_backlight_meta;
++ __asm__ volatile("dmb ish":::"memory");
++ *(uintptr_t **)service=copy;
++ return true;
++#endif
++}
+ static void kebab_backlight_service_ready(void)
+ {
+  if(!kebab_backlight_service||!kebab_dsi_lock)return;
+  bool publish=false;IOLockLock(kebab_dsi_lock);
+  if(kebab_brightness_ready&&!kebab_backlight_published&&kebab_backlight_service_update_locked(kebab_brightness_applied)){
++  bool impersonated=kebab_apple_backlight_impersonate((KebabBacklightControl *)kebab_backlight_service);
++  bool conforms=kebab_backlight_service->metaCast("AppleARMBacklight")!=NULL;
++  IOLog("KEBAB BACKLIGHT: AppleARMBacklight metaclass=%p impersonate=%d conforms=%d\n",
++        kebab_apple_backlight_class,impersonated,conforms);
+   bool built=kebab_backlight_service->setProperty("built-in",true);
+   bool control=built&&kebab_backlight_service->setProperty("backlight-control",true);
++  if(impersonated&&control)control=kebab_backlight_service->setProperty("NativeSandboxGrantProcess","backboardd");
+   if(control){kebab_backlight_published=1;publish=true;}
+  }
+  IOLockUnlock(kebab_dsi_lock);
+@@ -54,15 +90,22 @@
+ static bool kebab_backlight_service_handles(OSObject *properties)
+ {
+  OSDictionary *dict=OSDynamicCast(OSDictionary,properties);
+- return dict&&(dict->getObject("brightness-nits")||dict->getObject("brightness"));
++ return dict&&(dict->getObject("brightness-nits")||dict->getObject("brightness")||
++               dict->getObject("FadePeriod")||dict->getObject("brightness-nits-cap"));
+ }
+ static void kebab_backlight_service_status_locked(uint32_t out[3])
+ {out[0]=kebab_backlight_service_requests;out[1]=kebab_backlight_last_nits;out[2]=kebab_backlight_service_error;}
+ static IOReturn kebab_backlight_service_set_properties(IOService *service,OSObject *properties)
+ {
+- OSDictionary *dict=OSDynamicCast(OSDictionary,properties);if(!dict||dict->getCount()!=1)return kIOReturnBadArgument;
+- bool nits=dict->getObject("brightness-nits")!=NULL;OSNumber *number=OSDynamicCast(OSNumber,dict->getObject(nits?"brightness-nits":"brightness"));
+- if(!number)return kIOReturnBadArgument;
++ OSDictionary *dict=OSDynamicCast(OSDictionary,properties);if(!dict)return kIOReturnBadArgument;
++ OSNumber *number=OSDynamicCast(OSNumber,dict->getObject("brightness-nits"));bool nits=number!=NULL;
++ if(!number)number=OSDynamicCast(OSNumber,dict->getObject("brightness"));
++ if(!number){
++  /* CoreBrightness sends FadePeriod with brightness; keys it does not know
++   * (brightness-nits-cap, FadePeriod alone) succeed with no effect, as in the
++   * reference AppleARMBacklight. */
++  return kIOReturnSuccess;
++ }
+  uint64_t input=number->unsigned64BitValue();uint32_t level=0;
+  if(nits){if(kebab_backlight_nits_q16_level(input,&level))return kIOReturnBadArgument;}
+  else {if(input>2047)return kIOReturnBadArgument;level=(uint32_t)input;}

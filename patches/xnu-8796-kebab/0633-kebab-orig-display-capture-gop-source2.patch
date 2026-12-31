@@ -1,0 +1,83 @@
+--- a/iokit/Kernel/arm/KebabFramebuffer.cpp
++++ b/iokit/Kernel/arm/KebabFramebuffer.cpp
+@@ -66,6 +66,9 @@
+ #include <IOKit/IOService.h>
+ #include "KebabPixelFormat.h"
+ #include <kern/kebab_capture.h>
++extern "C" int native_legacy_gop_capture_info(uint32_t *,uint32_t *,uint32_t *,uint64_t *) __attribute__((weak_import));
++extern "C" int native_legacy_gop_capture_copy(void *,uint32_t) __attribute__((weak_import));
++extern "C" void native_legacy_direct_snapshot(void) __attribute__((weak_import));
+ 
+ static void kebab_publish_canvas(IOService *provider, uint32_t width, uint32_t height);
+ extern "C" int kebab_display_start(IOService *provider);
+@@ -1244,9 +1247,68 @@
+         *image=kc_image{};image->handle=data;image->source=5;image->width=17;image->height=13;image->stride=80;
+         image->format=KEBAB_FB_FORMAT_BGRA;image->total=bytes;image->stable=1;image->flags=1;return 0;
+     }
+-    if(source==2 || source==3) {
+-        IOLog("KEBAB CAPTURE: source %u rejected; built-in surface IDs are not original IOSurface compositor frames\n", source);
++    if(source==3) {
++        IOLog("KEBAB CAPTURE: source 3 rejected; original IOSurface ID capture is not implemented\n");
+         return 95;
++    }
++    if(source==2) {
++        if(argument)return 22;
++        if(!native_legacy_gop_capture_info || !native_legacy_gop_capture_copy) {
++            IOLog("KEBAB CAPTURE: source 2 unavailable; original display GOP mapping is not observed\n");
++            return 95;
++        }
++        /* Reference: J716fUsbDebugCdc.cpp:1528 calls native_legacy_direct_snapshot() before a
++         * screen capture, and NativeLegacyDisplay::snapshotLocked draws the shown surface into
++         * bootMapping. When CPU copy is active this is a no-op; the same bootMapping already
++         * holds the scanout image. */
++        if(&native_legacy_direct_snapshot)native_legacy_direct_snapshot();
++        uint32_t width=0,height=0,stride=0;uint64_t bytes=0;
++        if(!native_legacy_gop_capture_info(&width,&height,&stride,&bytes) || !width || !height ||
++           !stride || stride<(uint64_t)width*4 || !bytes || bytes>KC_LIMIT) {
++            IOLog("KEBAB CAPTURE: source 2 mapping unavailable (%ux%u stride=%u bytes=%llu)\n",width,height,stride,bytes);
++            return 95;
++        }
++        uint8_t *data=(uint8_t *)IOMalloc((vm_size_t)bytes);
++        uint8_t *check=(uint8_t *)IOMalloc((vm_size_t)bytes);
++        if(!data || !check) {
++            if(data)IOFree(data,(vm_size_t)bytes);
++            if(check)IOFree(check,(vm_size_t)bytes);
++            return 12;
++        }
++        int error=11;
++        for(unsigned attempt=0;attempt<3;attempt++) {
++            OSMemoryBarrier();
++            int ok=native_legacy_gop_capture_copy(data,(uint32_t)bytes) && native_legacy_gop_capture_copy(check,(uint32_t)bytes);
++            OSMemoryBarrier();
++            if(!ok){error=5;break;}
++            if(!memcmp(data,check,(size_t)bytes)){error=0;break;}
++        }
++        if(check)IOFree(check,(vm_size_t)bytes);
++        if(error) {
++            if(data)IOFree(data,(vm_size_t)bytes);
++            IOLog("KEBAB CAPTURE GOP: snapshot %ux%u stride=%u bytes=%llu error=%d\n",width,height,stride,bytes,error);
++            return error;
++        }
++        uint64_t nonblack=0;uint32_t minx=0xffffffffu,miny=0xffffffffu,maxx=0,maxy=0;
++        for(uint32_t y=0;y<height;y++) {
++            const uint8_t *row=data+(uint64_t)y*stride;
++            for(uint32_t x=0;x<width;x++) {
++                const uint8_t *p=row+(uint64_t)x*4;
++                if(p[0]|p[1]|p[2]) {
++                    nonblack++;
++                    if(x<minx)minx=x;
++                    if(x>maxx)maxx=x;
++                    if(y<miny)miny=y;
++                    if(y>maxy)maxy=y;
++                }
++            }
++        }
++        IOLog("KEBAB CAPTURE GOP: %ux%u stride=%u total=%llu nonblack=%llu bbox=%u,%u-%u,%u\n",
++              width,height,stride,bytes,nonblack,
++              nonblack?minx:0,nonblack?miny:0,nonblack?maxx:0,nonblack?maxy:0);
++        *image=kc_image{};image->handle=data;image->source=2;image->argument=0;
++        image->width=width;image->height=height;image->stride=stride;image->format=KEBAB_FB_FORMAT_BGRA;
++        image->total=(uint32_t)bytes;image->stable=1;image->flags=2;return 0;
+     }
+     return 95;
+ }

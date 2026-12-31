@@ -1,0 +1,52 @@
+--- a/iokit/Kernel/arm/KebabDriverSelfTest.cpp
++++ b/iokit/Kernel/arm/KebabDriverSelfTest.cpp
+@@ -35,37 +35,26 @@
+ static bool
+ kebab_original_surface_selftest(void)
+ {
+-	/* Userland opens the registry name IOCoreSurfaceRoot. Class matching
+-	 * against the old built-in name is no longer the original provider. */
++	/* IOSurfaceRootUserClient is an IOUserClient2022: legacy externalMethod
++	 * panics (ref: refs/UniXNU-sheng/drivers/QcomIris/kernel/VtHost.cpp:229-232),
++	 * so exercise only the real name/open/close path here. Do not apply the
++	 * built-in selector 13 limits ABI to the original root. */
+ 	IOService *service = kebab_wait_service(
+ 	    IOService::nameMatching("IOCoreSurfaceRoot"), "IOCoreSurfaceRoot");
+ 	if (!service) {
+ 		return false;
+ 	}
+ 	IOUserClient *client = NULL;
+-	IOReturn status = service->newUserClient(kernel_task, NULL, 0, NULL, &client);
+-	if (status != kIOReturnSuccess || client == NULL) {
+-		IOLog("KEBAB DRIVER TEST: IOCoreSurfaceRoot open failed 0x%x\n", status);
+-		service->release();
+-		return false;
++	IOReturn open = service->newUserClient(kernel_task, NULL, 0, NULL, &client);
++	bool opened = open == kIOReturnSuccess && client != NULL;
++	IOReturn closed = opened ? client->clientClose() : open;
++	if (client != NULL) {
++		client->release();
+ 	}
+-	IOExternalMethodArguments args = {};
+-	uint8_t limits[0x18] = {};
+-	args.structureOutput = limits;
+-	args.structureOutputSize = sizeof(limits);
+-	IOReturn query = client->externalMethod(13, &args, NULL, NULL, NULL);
+-	IOLog("KEBAB DRIVER TEST: original IOSurface selector 13 status=0x%x out=%u; built-in limits ABI is not applied\n",
+-	    query, (unsigned)args.structureOutputSize);
+-	bzero(&args, sizeof(args));
+-	IOReturn invalid = client->externalMethod(13, &args, NULL, NULL, NULL);
+-	IOReturn closed = client->clientClose();
+-	IOReturn afterClose = client->externalMethod(13, &args, NULL, NULL, NULL);
+-	bool passed = invalid != kIOReturnSuccess &&
+-	    closed == kIOReturnSuccess && afterClose == kIOReturnNoDevice;
+-	client->release();
+ 	service->release();
+-	IOLog("KEBAB DRIVER TEST: IOCoreSurfaceRoot name/open/bad-output/close %s (0x%x/0x%x/0x%x)\n",
+-	    passed ? "PASS" : "FAIL", query, invalid, afterClose);
++	bool passed = opened && closed == kIOReturnSuccess;
++	IOLog("KEBAB DRIVER TEST: IOCoreSurfaceRoot name/open/close %s (open=0x%x close=0x%x)\n",
++	    passed ? "PASS" : "FAIL", open, closed);
+ 	return passed;
+ }
+ 

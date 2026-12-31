@@ -1,5 +1,7 @@
 # 原版 IOSurface 迁移计划与可调用补丁
 
+> **2026-12-31 更新**　下文保留 0627 时的计划。当前 [0640 验证记录](GPU-16K-20261231.md) 已替代旧编译清单和抓帧预期。来源 2 读取 GOP，来源 3 仍拒绝。
+
 > **UniXNU-kebab 合并说明**　以下为 `kebab-ios16-gpu@03c0719` 的计划。当前仓使用[固定的独立组件](../.gitmodules)和[格式 2 离线构建入口](DEVELOPMENT.md)。原版根服务、后段画面与 GPU 导入仍需分开验证。
 
 日期：2026-12-30（Asia/Shanghai）。本文描述 `orig-display-migration` 上从内置

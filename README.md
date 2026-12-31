@@ -2,7 +2,7 @@
 
 ## 16K 迁移进度
 
-- [原版 IOSurface](docs/IOSURFACE-MIGRATION.md) 的 `0625`–`0627` 停止发布内置 `KebabSurfaceRoot`，拒绝用内置 ID 抓取合成帧，自测改查原版根服务。内置对象仍参与编译，A650 导入、scaler 和桌面硬件加速尚未验收。
+- [16K GPU 离线验证](docs/GPU-16K-20261231.md) 已推进至 `0640`。[原版 IOSurface](docs/IOSURFACE-MIGRATION.md) 路径已停止编译内置表面和缩放器。A650 加速器保留延迟初始化，尚未验证表面导入、Metal 绘制或桌面合成。
 - [官方布局迁移](docs/OFFICIAL-LAYOUT-MIGRATION.md) 保留生产 ADT 和 15 个 yecw 子模块。内核使用 [格式 2 构建入口](docs/DEVELOPMENT.md) 和 20H392 供体。独立 DTS 用于主机核对，打包入口仍拒绝生成镜像。
 
 下文的实机结果属于历史基线，不能据此判断本次合并后的设备状态。
