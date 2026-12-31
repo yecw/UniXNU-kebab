@@ -34,6 +34,8 @@ patches=(
 	"$repo/patches/xnu-8796-kebab/0638-kebab-diag-unhandled-backlight-property-log.patch"
 	"$repo/patches/xnu-8796-kebab/0639-kebab-diag-displaybrightness-payload-log.patch"
 	"$repo/patches/xnu-8796-kebab/0640-kebab-diag-displaybrightness-values-only.patch"
+	"$repo/patches/xnu-8796-kebab/0641-kebab-m4-gpu-overlay-preboot.patch"
+	"$repo/patches/xnu-8796-kebab/0642-kebab-m4-trust-report.patch"
 )
 
 for patch in "${patches[@]}"; do

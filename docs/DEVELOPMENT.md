@@ -8,7 +8,7 @@
 
 以 [board.toml](../board.toml)、[有序清单](../patches/xnu/series) 和 [移植记录](../porting.toml) 为准。使用配有 `ios-16.7.16-20H392` profile 的 UniXNU 主树，详见 [P3](16K-FORMAT2-20261227.md)。保留本仓 15 个子模块的固定提交，使用 `kits/XnuPrelink`，无需切回旧的本地预链接目录。构建前核对 [私有输入](../proprietary-files.txt)。P33 的 `package/gpu-pipa/GpuFirmwareA650.c` 含固件字节，仅在本机使用，不纳入版本管理。
 
-按 [0640 验证记录](GPU-16K-20261231.md) 回放 498 项补丁，包含 P33 的三卷前置补丁和 `0625`–`0640`。已移除诊断补丁 `0699`。内核通过 `unixnu defconfig kebab_defconfig` 和 `unixnu build kernel --kernelcache` 构建。先将 `UNIXNU_KERNELCACHE` 设为同一份 20H392 供体的绝对路径，GOP 与预链接共用该输入。静态预链接通过 `extra_args` 显式指定 `--page-size 16384`。离线时以 `--local-module` 指定与锁文件一致的本地源及 `soc:sm8250`。产物仍需单独完成 watchdog 映射、存储核对和设备验收。请勿据此写入分区。
+按 [M4 验证记录](GPU-M4-20H392.md) 回放 500 项补丁，包含 P33 的三卷前置补丁和 `0625`–`0642`。已移除诊断补丁 `0699`。内核通过 `unixnu defconfig kebab_defconfig` 和 `unixnu build kernel --kernelcache` 构建。先将 `UNIXNU_KERNELCACHE` 设为同一份 20H392 供体的绝对路径，GOP 与预链接共用该输入。静态预链接通过 `extra_args` 显式指定 `--page-size 16384`。离线时以 `--local-module` 指定与锁文件一致的本地源及 `soc:sm8250`。产物仍需单独完成 watchdog 映射、存储核对和设备验收。请勿据此写入分区。
 
 ### 原设备仓历史流程
 

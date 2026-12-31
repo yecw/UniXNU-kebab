@@ -540,3 +540,9 @@ device:patches/xnu-8796-kebab/0639-kebab-diag-displaybrightness-payload-log.patc
 
 # DIAGNOSTIC: log only DisplayBrightness dictionary events with values, not other unhandled keys.
 device:patches/xnu-8796-kebab/0640-kebab-diag-displaybrightness-values-only.patch
+
+# M4 stage 1: Preboot GPU overlay, staging from boot_b, OVERLAY? report (default off).
+device:patches/xnu-8796-kebab/0641-kebab-m4-gpu-overlay-preboot.patch
+
+# M4 stage 1: TRUST? report of external trust cache modules (default off, read-only).
+device:patches/xnu-8796-kebab/0642-kebab-m4-trust-report.patch

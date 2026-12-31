@@ -1,0 +1,11 @@
+--- a/tools/host-tests/gpu-overlay/test.c
++++ b/tools/host-tests/gpu-overlay/test.c
+@@ -341,7 +341,7 @@
+ static void wrong_mode(int undo)
+ {
+ 	char p[4200];
+-	set_path(p, sizeof(p), "NativeAdrenoMetal.bundle/libvulkan_freedreno.dylib");
++	set_path(p, sizeof(p), "NativeAdrenoMetal.bundle/NativeAdrenoMetal");
+ 	chmod(p, undo ? 0755 : 0775);
+ }
+ 

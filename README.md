@@ -2,7 +2,8 @@
 
 ## 16K 迁移进度
 
-- [16K GPU 离线验证](docs/GPU-16K-20261231.md) 已推进至 `0640`。[原版 IOSurface](docs/IOSURFACE-MIGRATION.md) 路径已停止编译内置表面和缩放器。A650 加速器保留延迟初始化，尚未验证表面导入、Metal 绘制或桌面合成。
+- [M4 离线验证](docs/GPU-M4-20H392.md) 已推进至 `0642`。r514 插件构建通过，16K 默认内核尚未接通加速器发布入口。
+- [原版显示基线](docs/GPU-16K-20261231.md) 覆盖 `0640`。[原版 IOSurface](docs/IOSURFACE-MIGRATION.md) 路径已停止编译内置表面和缩放器。A650 加速器保留延迟初始化，尚未验证表面导入、Metal 绘制或桌面合成。
 - [官方布局迁移](docs/OFFICIAL-LAYOUT-MIGRATION.md) 保留生产 ADT 和 15 个 yecw 子模块。内核使用 [格式 2 构建入口](docs/DEVELOPMENT.md) 和 20H392 供体。独立 DTS 用于主机核对，打包入口仍拒绝生成镜像。
 
 下文的实机结果属于历史基线，不能据此判断本次合并后的设备状态。
